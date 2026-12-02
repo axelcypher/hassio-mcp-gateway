@@ -1,0 +1,58 @@
+#include <tunables/global>
+
+# AppArmor profile of the MCP Gateway add-on. Home Assistant renames the
+# profile to the add-on slug. CI runs the smoke test with this profile enforced.
+profile mcp_gateway flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+  #include <abstractions/nameservice>
+
+  # No raw sockets, mounts, ptrace or system capabilities
+  capability chown,
+  capability dac_override,
+  capability fowner,
+  capability fsetid,
+  capability kill,
+  capability setgid,
+  capability setuid,
+
+  network inet stream,
+  network inet6 stream,
+  network inet dgram,
+  network inet6 dgram,
+  network netlink raw,
+  network unix,
+  signal (send, receive),
+
+  # Start script and the programs of the image
+  /sbin/docker-init ix,
+  /run.sh rix,
+  /usr/bin/** rmix,
+  /usr/sbin/** rmix,
+  /usr/local/bin/** rmix,
+  /usr/local/lib/node_modules/** rmix,
+  / r,
+  /*.mjs r,
+  /usr/** rm,
+  /etc/** r,
+
+  # Add-on data: options, secret path, session key, generated config
+  /data/ r,
+  /data/** rwk,
+
+  # Scratch space; npm cache and packages of servers started with npx
+  /tmp/ r,
+  /tmp/** rwk,
+  /root/ r,
+  /root/** rwmkix,
+
+  /dev/null rw,
+  /dev/zero r,
+  /dev/random r,
+  /dev/urandom r,
+  /dev/tty rw,
+  /dev/pts/* rw,
+  /dev/shm/** rwk,
+  @{PROC}/** r,
+  /sys/fs/cgroup/** r,
+  /sys/devices/system/** r,
+}

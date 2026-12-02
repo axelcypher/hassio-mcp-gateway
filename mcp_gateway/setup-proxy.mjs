@@ -1,54 +1,53 @@
 // Sets up the "Nabu Casa - Webhook Proxy for HA MCP" add-on for this gateway:
-// adds its repository, installs it, points it at this gateway, starts it and
-// then shows the claude.ai address from its log. Runs next to the gateway;
-// if anything fails it prints the manual steps and the gateway keeps running.
+// adds its repository, installs it, points it at this gateway, turns on the
+// sign-in with a Home Assistant account (OAuth ha_auth), starts it and then
+// shows the claude.ai address from its log. It does this through the
+// add-on API of the HA Vibecode Agent (with the Agent Key), so the gateway
+// itself needs no Supervisor rights. If anything fails it prints the manual
+// steps and the gateway keeps running.
 const target = process.argv[2];
-const TOKEN = process.env.SUPERVISOR_TOKEN || "";
-const SUPERVISOR = process.env.SUPERVISOR_URL || "http://supervisor";
+const AGENT = (process.env.HA_AGENT_URL || "").replace(/\/+$/, "");
+const KEY = process.env.HA_AGENT_KEY || "";
 const REPO = "https://github.com/homeassistant-ai/ha-mcp";
 const NAME = "Nabu Casa - Webhook Proxy for HA MCP";
 const log = (m) => console.log(`[mcp-gateway] ${m}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function api(method, path, body, timeoutMs = 30000) {
-  const res = await fetch(SUPERVISOR + path, {
+// Calls the agent's /api/addons API. It answers {success, message, data}.
+async function api(method, path, body, timeoutMs = 60000) {
+  const res = await fetch(`${AGENT}/api/addons${path}`, {
     method,
-    headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(`${method} ${path}: HTTP ${res.status} ${text.slice(0, 200)}`);
-  if (path.endsWith("/logs")) return text;
+  let json = {};
   try {
-    return JSON.parse(text).data ?? {};
+    json = JSON.parse(text);
   } catch {
-    return {};
+    // not JSON
   }
+  if (!res.ok || json.success === false) {
+    throw new Error(`${method} ${path}: ${json.message || json.detail || `HTTP ${res.status}`}`.slice(0, 300));
+  }
+  return json;
 }
 
 function manual(reason) {
   log(`Automatic Webhook Proxy setup did not work: ${reason}`);
   log(`Set it up by hand: add the repository ${REPO}, install "${NAME}",`);
-  log(`set its option mcp_server_url to the address above, start it and restart Home Assistant when a repair asks for it.`);
+  log(`set its option mcp_server_url to the address above, turn on enable_oauth with oauth_mode ha_auth,`);
+  log(`start it and restart Home Assistant when a repair asks for it.`);
 }
 
 async function findProxy() {
-  const store = await api("GET", "/store");
-  return (store.addons || []).find((a) => typeof a.slug === "string" && a.slug.endsWith("_ha_mcp_webhook_proxy"));
-}
-
-async function install(slug) {
-  try {
-    await api("POST", `/store/addons/${slug}/install`, undefined, 900000);
-  } catch (err) {
-    if (!/HTTP 40[45]/.test(err.message)) throw err;
-    await api("POST", `/addons/${slug}/install`, undefined, 900000);
-  }
+  const res = await api("GET", "/store?full_list=true&search=ha_mcp_webhook_proxy");
+  return (res.data?.addons || []).find((a) => typeof a.slug === "string" && a.slug.endsWith("_ha_mcp_webhook_proxy"));
 }
 
 // Reads the proxy's log until it shows its claude.ai address (up to one hour).
-async function watchLog(slug) {
+async function watchLog(slug, oauth) {
   const said = new Set();
   const once = (key, lines) => {
     if (said.has(key)) return;
@@ -58,7 +57,7 @@ async function watchLog(slug) {
   for (let i = 0; i < 360; i++) {
     let text = "";
     try {
-      text = await api("GET", `/addons/${slug}/logs`);
+      text = (await api("GET", `/${slug}/logs?lines=300`)).logs || "";
     } catch {
       // the proxy may be restarting
     }
@@ -70,6 +69,10 @@ async function watchLog(slug) {
       log("Address for claude.ai (Settings > Connectors > Add custom connector).");
       log("It gives admin access to Home Assistant, keep it like a password:");
       log(url[1]);
+      if (oauth) {
+        log("Sign-in: with a Home Assistant account. Keep the sign-in settings Claude");
+        log("detects and leave Client ID and Secret empty.");
+      }
       log("============================================================");
       return;
     }
@@ -90,36 +93,45 @@ async function watchLog(slug) {
 }
 
 async function main() {
-  if (!TOKEN) return manual("no access to the Supervisor");
+  if (!AGENT || !KEY) return manual("no HA Vibecode Agent configured");
   let proxy = await findProxy();
   if (!proxy) {
     log(`Adding the repository ${REPO}`);
-    await api("POST", "/store/repositories", { repository: REPO }, 300000);
+    await api("POST", "/repositories/add", { repository_url: REPO }, 300000);
     proxy = await findProxy();
     if (!proxy) return manual("the add-on is not in the store");
   }
   const slug = proxy.slug;
   if (!proxy.installed) {
     log(`Installing "${NAME}" (takes a minute or two)`);
-    await install(slug);
+    await api("POST", `/${slug}/install`, undefined, 900000);
   }
-  const info = await api("GET", `/addons/${slug}/info`);
+  const info = (await api("GET", `/${slug}/info`)).data || {};
   const options = info.options || {};
-  const changed = options.mcp_server_url !== target;
+  const wanted = { ...options, mcp_server_url: target };
+  // Sign-in with a Home Assistant account (OAuth "ha_auth") unless the user
+  // already chose something in the proxy's options.
+  if (options.enable_oauth === undefined) {
+    log("Turning on sign-in with a Home Assistant account for the Webhook Proxy");
+    wanted.enable_oauth = true;
+    wanted.oauth_mode = "ha_auth";
+  }
+  const changed = JSON.stringify(wanted) !== JSON.stringify(options);
   if (changed) {
     log("Pointing the Webhook Proxy at this gateway");
-    await api("POST", `/addons/${slug}/options`, { options: { ...options, mcp_server_url: target } });
+    await api("POST", `/${slug}/options`, { options: wanted });
   }
+  const oauth = wanted.enable_oauth === true;
   if (info.state !== "started") {
     log("Starting the Webhook Proxy");
-    await api("POST", `/addons/${slug}/start`, undefined, 300000);
+    await api("POST", `/${slug}/start`, undefined, 300000);
   } else if (changed) {
     log("Restarting the Webhook Proxy");
-    await api("POST", `/addons/${slug}/restart`, undefined, 300000);
+    await api("POST", `/${slug}/restart`, undefined, 300000);
   } else {
     log("Webhook Proxy already set up");
   }
-  await watchLog(slug);
+  await watchLog(slug, oauth);
 }
 
 main().catch((err) => manual(err.message));

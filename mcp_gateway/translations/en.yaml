@@ -7,9 +7,9 @@ configuration:
     description: Leave empty. Only needed if the log says the agent is not reachable. Default is http://a22e6bb0-home-assistant-cursor-agent:8099
   servers:
     name: More MCP servers
-    description: Optional. One entry per server with a name (lowercase letters, digits, dashes) and either url (HTTP MCP server, optional token sent as Bearer) or command (npm-based server, e.g. "npx -y some-mcp-server", optional env as KEY=VALUE;KEY2=VALUE2). Restart the add-on after changes.
+    description: Optional. One entry per server with a name (lowercase letters, digits, dashes) and either url (HTTP MCP server, optional token sent as Bearer, insecure true for https with a self-signed certificate) or command (npm-based server, e.g. "npx -y some-mcp-server", optional env as KEY=VALUE;KEY2=VALUE2). Restart the add-on after changes.
   setup_webhook_proxy:
     name: Set up the Webhook Proxy
-    description: On by default. Installs and configures the "Nabu Casa - Webhook Proxy for HA MCP" add-on so that claude.ai can reach this gateway. Turn off to manage the proxy yourself.
+    description: On by default. Installs and configures the "Nabu Casa - Webhook Proxy for HA MCP" add-on through the HA Vibecode Agent, with sign-in through your Home Assistant account, so that claude.ai can reach this gateway. Turn off to manage the proxy yourself.
 network:
   3000/tcp: Leave empty. Only for troubleshooting, the Webhook Proxy uses the internal address.
