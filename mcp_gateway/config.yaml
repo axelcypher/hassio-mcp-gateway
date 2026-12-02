@@ -1,0 +1,20 @@
+name: MCP Gateway
+version: "1.0.0"
+slug: mcp_gateway
+description: One MCP endpoint for Claude that bundles the HA Vibecode Agent and, optionally, Obsidian
+url: https://github.com/axelcypher/hassio-mcp-gateway
+arch:
+  - amd64
+  - aarch64
+image: ghcr.io/axelcypher/{arch}-addon-mcp-gateway
+startup: application
+boot: auto
+ports:
+  3000/tcp: null
+options:
+  ha_agent_key: ""
+schema:
+  ha_agent_key: password
+  ha_agent_url: url?
+  obsidian_url: url?
+  obsidian_token: password?

@@ -1,0 +1,28 @@
+# MCP Gateway for Claude (Home Assistant add-on)
+
+[![Build](https://github.com/axelcypher/hassio-mcp-gateway/actions/workflows/build.yaml/badge.svg)](https://github.com/axelcypher/hassio-mcp-gateway/actions/workflows/build.yaml)
+
+A Home Assistant add-on that gives Claude one MCP endpoint for
+
+- **Home Assistant**, through the [HA Vibecode Agent](https://github.com/Coolver/home-assistant-vibecode-agent): automations, scripts, helpers, dashboards, files, add-ons and HACS, with a git history and rollback for every change, and
+- **Obsidian**, optionally, through your Obsidian MCP server.
+
+With the [Nabu Casa - Webhook Proxy for HA MCP](https://github.com/homeassistant-ai/ha-mcp) in front, claude.ai reaches it over your existing Home Assistant Cloud address. No domain, no port forwarding.
+
+## Install
+
+[![Add repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Faxelcypher%2Fhassio-mcp-gateway)
+
+Or add `https://github.com/axelcypher/hassio-mcp-gateway` under Settings > Apps > Store > ⋮ > Repositories. Setup steps are in the add-on's [documentation](mcp_gateway/DOCS.md).
+
+Requirements: Home Assistant OS (or Supervised) on amd64 or aarch64.
+
+## How it is built
+
+- [agentgateway](https://agentgateway.dev) 1.7.0 serves one MCP endpoint on a random secret path, no port on your network.
+- The MCP client of the HA Vibecode Agent ([`@coolver/home-assistant-mcp`](https://www.npmjs.com/package/@coolver/home-assistant-mcp)) runs inside as a stdio target.
+- Images for amd64 and aarch64 are built and smoke-tested by GitHub Actions and published to GHCR.
+
+## License
+
+MIT

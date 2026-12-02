@@ -1,0 +1,61 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    # GitHub-hosted runners only while the repository is public
+    if: ${{ !github.event.repository.private }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: meta
+        run: |
+          version="$(sed -n 's/^version: *"\(.*\)"$/\1/p' mcp_gateway/config.yaml)"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/axelcypher/${{ matrix.arch }}-addon-mcp-gateway" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: >
+          docker build
+          --build-arg BUILD_VERSION=${{ steps.meta.outputs.version }}
+          --build-arg BUILD_ARCH=${{ matrix.arch }}
+          -t ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
+          mcp_gateway
+
+      - name: Smoke test
+        run: .github/smoke-test.sh ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
+
+      - name: Push (new versions only)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          if docker manifest inspect "$IMAGE:$VERSION" >/dev/null 2>&1; then
+            echo "$IMAGE:$VERSION already exists, not overwriting. Raise version in config.yaml for a new image."
+            exit 0
+          fi
+          docker push "$IMAGE:$VERSION"
+          docker tag "$IMAGE:$VERSION" "$IMAGE:latest"
+          docker push "$IMAGE:latest"

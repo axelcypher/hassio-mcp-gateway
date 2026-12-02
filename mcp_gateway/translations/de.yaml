@@ -1,0 +1,15 @@
+configuration:
+  ha_agent_key:
+    name: Agent Key
+    description: Der Schlüssel des HA Vibecode Agents. Beim Agent auf „Web-UI öffnen“ klicken und dort kopieren.
+  ha_agent_url:
+    name: Agent-Adresse
+    description: Leer lassen. Nur nötig, wenn das Protokoll meldet, dass der Agent nicht erreichbar ist. Standard ist http://a22e6bb0-home-assistant-cursor-agent:8099
+  obsidian_url:
+    name: Obsidian-MCP-Adresse
+    description: Optional. Adresse deines Obsidian-MCP-Servers, beim Obsidian-Plugin „Local REST API“ z. B. http://192.168.1.20:27123/mcp/
+  obsidian_token:
+    name: Obsidian-API-Schlüssel
+    description: Optional. Der API-Schlüssel deines Obsidian-MCP-Servers.
+network:
+  3000/tcp: Leer lassen. Nur zur Fehlersuche, der Webhook Proxy nutzt die interne Adresse.
