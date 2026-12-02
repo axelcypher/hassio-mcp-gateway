@@ -1,5 +1,5 @@
 name: MCP Gateway
-version: "1.1.0"
+version: "1.2.0"
 slug: mcp_gateway
 description: One MCP endpoint for claude.ai with the HA Vibecode Agent and any other MCP servers you add
 url: https://github.com/axelcypher/hassio-mcp-gateway
@@ -8,8 +8,6 @@ arch:
   - aarch64
 image: ghcr.io/axelcypher/{arch}-addon-mcp-gateway
 startup: application
-hassio_api: true
-hassio_role: manager
 boot: auto
 ports:
   3000/tcp: null
@@ -24,5 +22,6 @@ schema:
       token: password?
       command: str?
       env: password?
+      insecure: bool?
   ha_agent_url: url?
   setup_webhook_proxy: bool?

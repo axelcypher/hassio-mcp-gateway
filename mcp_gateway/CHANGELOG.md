@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- No Supervisor access any more: the Webhook Proxy is set up through the add-on API of the HA Vibecode Agent (Agent Key). Own AppArmor profile. Security rating 8 instead of 6.
+- Turns on sign-in with a Home Assistant account in the Webhook Proxy (`enable_oauth`, `oauth_mode: ha_auth`) unless `enable_oauth` is already set there. An existing connector in claude.ai has to be deleted and added again once.
+- New field `insecure` for entries in `servers`: accepts self-signed certificates of an `https://` server.
+- agentgateway's admin, stats and readiness ports listen on localhost only.
+- Smoke test: AppArmor enforced, HTTPS server with self-signed certificate, npm server via `npx`, sign-in options of the proxy.
+
 ## 1.1.0
 
 - Sets up the Nabu Casa - Webhook Proxy for HA MCP by itself (repository, install, `mcp_server_url`, start) and shows the address for claude.ai in the log. Falls back to printing the manual steps. Needs the Supervisor role `manager`; agentgateway runs without the token.

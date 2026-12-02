@@ -54,14 +54,20 @@ echo "$SERVERS" | jq \
     if (.url // "") != "" then
       {name: .name}
       + (if (.url | test("/sse/?$")) then {sse: {host: .url}} else {mcp: {host: .url}} end)
-      + (if (.token // "") != "" then {policies: {backendAuth: {key: .token}}} else {} end)
+      + ({policies: (
+            (if (.token // "") != "" then {backendAuth: {key: .token}} else {} end)
+            + (if (.url | test("^https://"; "i")) then
+                {backendTLS: (if .insecure == true then {insecure: true} else {} end)}
+              else {} end))}
+         | if .policies == {} then {} else . end)
     else
       [.command | splits("\\s+") | select(. != "")] as $p
       | {name: .name, stdio: ({cmd: $p[0], args: $p[1:]}
           + (if (.env // "") != "" then {env: (.env | envmap)} else {} end))}
     end;
   {
-    config: {adminAddr: "127.0.0.1:15000", session: {key: ($session | rtrimstr("\n"))}},
+    config: {adminAddr: "127.0.0.1:15000", readinessAddr: "127.0.0.1:15021", statsAddr: "127.0.0.1:15020",
+            session: {key: ($session | rtrimstr("\n"))}},
     binds: [{port: 3000, listeners: [{routes: [{
       name: "claude",
       matches: [{path: {exact: $secret}}],
@@ -84,9 +90,9 @@ say "mcp_server_url for the Webhook Proxy:"
 say "${INTERNAL_URL}"
 say "------------------------------------------------------------"
 
-# installs and configures the Webhook Proxy in the background (only it gets the Supervisor token)
+# installs and configures the Webhook Proxy in the background, through the HA Vibecode Agent
 if [ "$SETUP_PROXY" = "true" ]; then
-  node /setup-proxy.mjs "$INTERNAL_URL" &
+  HA_AGENT_URL="$HA_AGENT_URL" HA_AGENT_KEY="$HA_AGENT_KEY" node /setup-proxy.mjs "$INTERNAL_URL" &
 fi
 unset SUPERVISOR_TOKEN HASSIO_TOKEN 2>/dev/null || true
 exec agentgateway -f "$CONFIG"
