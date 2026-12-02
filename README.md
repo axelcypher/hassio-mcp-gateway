@@ -9,6 +9,14 @@ A Home Assistant add-on that gives Claude one MCP endpoint for
 
 With the [Nabu Casa - Webhook Proxy for HA MCP](https://github.com/homeassistant-ai/ha-mcp) in front, claude.ai reaches it over your existing Home Assistant Cloud address. No domain, no port forwarding.
 
+## Set up with Claude
+
+Paste this into a new Claude chat (claude.ai, the app or Claude Code) and Claude walks you through everything. The guide is in German:
+
+```
+Richte mir bitte Home Assistant und Obsidian mit Claude ein. Folge dieser Anleitung: https://raw.githubusercontent.com/axelcypher/hassio-mcp-gateway/main/CLAUDE-SETUP.md
+```
+
 ## Install
 
 [![Add repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Faxelcypher%2Fhassio-mcp-gateway)
