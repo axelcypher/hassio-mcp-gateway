@@ -55,4 +55,5 @@ profile mcp_gateway flags=(attach_disconnected,mediate_deleted) {
   @{PROC}/** r,
   /sys/fs/cgroup/** r,
   /sys/devices/system/** r,
+  /sys/kernel/mm/transparent_hugepage/* r,
 }
