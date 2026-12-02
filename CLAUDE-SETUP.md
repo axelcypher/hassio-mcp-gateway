@@ -1,6 +1,6 @@
 # Auftrag für Claude: Home Assistant (HA Vibecode Agent) und Obsidian über ein MCP-Gateway-Add-on an claude.ai anbinden, Zugang über Nabu Casa
 
-> Stand: 2. Dezember 2026. Geprüft gegen: HA Vibecode Agent 2.10.51, Add-on „MCP Gateway“ 1.1.0 (`https://github.com/axelcypher/hassio-mcp-gateway`, enthält agentgateway 1.7.0 und den MCP-Client des Vibecode Agents 3.2.32, richtet den Webhook Proxy selbst ein), „Nabu Casa - Webhook Proxy for HA MCP“ 3.0.6, Home Assistant 2026.11, Home-Assistant-Integration „Model Context Protocol“ (Doku Dezember 2026), Obsidian-Plugin „Local REST API with MCP“ 5.5.2.
+> Stand: 2. Dezember 2026. Geprüft gegen: HA Vibecode Agent 2.10.51, Add-on „MCP Gateway“ 1.1.0 (`https://github.com/axelcypher/hassio-mcp-gateway`, enthält agentgateway 1.7.0 und den MCP-Client des Vibecode Agents 3.2.32, richtet den Webhook Proxy selbst ein), „Nabu Casa - Webhook Proxy for HA MCP“ 3.0.6, Home Assistant 2026.11, Home-Assistant-Integration „Model Context Protocol“ (Doku Dezember 2026).
 > Das Gateway-Image wird bei jedem Build automatisch gegen einen nachgebauten Vibecode Agent und Supervisor getestet. Auf einem echten Home Assistant mit Nabu Casa ist der ganze Weg noch nicht durchgespielt. Klemmt etwas, zuerst die Tabelle „Fehlerbilder“.
 > Diese Datei ist ein Arbeitsauftrag an dich, Claude. Hat dir der Nutzer diesen Link gegeben, richtest du ihn danach ein. Sie ist fertig recherchiert. Lies sie einmal ganz, dann arbeite sie Schritt für Schritt ab. Quelle: `https://raw.githubusercontent.com/axelcypher/hassio-mcp-gateway/main/CLAUDE-SETUP.md`
 > Läuft das Gateway schon und soll nur ein weiterer MCP-Server dazu: nicht diese Datei, sondern `https://raw.githubusercontent.com/axelcypher/hassio-mcp-gateway/main/CLAUDE-ADD-SERVER.md`.
@@ -21,7 +21,7 @@ Dein Nutzer hat ein Pro-Kontingent. Jede Nachricht, jede Suche und jede lange An
 
 ## Worum es geht
 
-Der Nutzer hat Home Assistant mit Home Assistant Cloud (Nabu Casa) und Obsidian. Claude hängt heute an der schwachen offiziellen MCP-Integration. Danach:
+Der Nutzer hat Home Assistant mit Home Assistant Cloud (Nabu Casa) und Obsidian. Obsidian synchronisiert über Self-hosted LiveSync mit einer CouchDB, die als Add-on in Home Assistant läuft, und daneben läuft schon ein MCP-Server für diese Datenbank. Claude hängt heute an der schwachen offiziellen MCP-Integration. Danach:
 
 claude.ai → Nabu-Casa-Adresse (Webhook) → **Webhook Proxy** → **MCP Gateway** → **HA Vibecode Agent** (und weitere MCP-Server, z. B. Obsidian)
 
@@ -136,18 +136,18 @@ Ohne Connector (z. B. weil er gerade nicht verbunden ist) klickt der Nutzer Schr
 
 **Abschalten oder klappt nicht:** Der Nutzer stellt in der Konfiguration des Webhook Proxys `enable_oauth` aus und speichert. Dann **Home Assistant** neu starten (nach Rückfrage; laut Doku des Proxys reicht beim Abschalten ein Add-on-Neustart nicht). Danach den Connector löschen und neu anlegen.
 
-## 7. Obsidian und weitere MCP-Server (optional)
+## 7. Obsidian anhängen
 
-Das machst du im neuen Chat selbst über die Werkzeuge des Gateways, der Nutzer muss nichts eintragen. Häufigster Fall ist Obsidian mit dem Plugin **„Local REST API with MCP“**.
+Der MCP-Server für Obsidian läuft schon. Du hängst ihn nur ans Gateway, damit alles über einen Connector geht. Das machst du selbst über die Werkzeuge des Gateways, der Nutzer bestätigt nur den Neustart.
 
-1. Der Nutzer stellt in Obsidian unter Einstellungen > Local REST API „Enable HTTP server“ an (Port 27123), setzt den Binding Host von `127.0.0.1` auf `0.0.0.0` (oder die Heimnetz-Adresse des PCs) und gibt dir den API-Schlüssel. Fragt Windows nach der Firewall: „Zulassen“ nur für private Netzwerke.
-2. Dem PC im Router eine feste Adresse geben (FRITZ!Box: Heimnetz > Netzwerk > Gerät bearbeiten > „Diesem Netzwerkgerät immer die gleiche IPv4-Adresse zuweisen“).
-3. Gateway-Optionen lesen: `homeassistant_ha_get_addon_options`, Slug `69f80de3_mcp_gateway` (sonst Slug von „MCP Gateway“ aus `homeassistant_ha_list_installed_addons`). Den Agent Key darin nie im Chat wiederholen.
-4. An `servers` anhängen: `{"name": "obsidian", "url": "http://<IP des PCs>:27123/mcp/", "token": "<API-Schlüssel>"}` (Schrägstrich am Ende). Mit `homeassistant_ha_set_addon_options` die **vollständigen** Optionen schreiben, `ha_agent_key` muss drinbleiben.
-5. Dem Nutzer sagen, dass der Neustart diese Verbindung trennt und er danach einen neuen Chat beginnt. Nach seinem Ja `homeassistant_ha_restart_addon` mit dem Slug; ein Fehler oder Timeout dabei ist normal.
-6. Im neuen Chat gibt es Werkzeuge `obsidian_…`. Im Gateway-Protokoll steht `Targets: homeassistant, obsidian`.
+1. `homeassistant_ha_list_installed_addons`: Das Add-on suchen, das den MCP-Server für Obsidian bzw. die CouchDB stellt (Name enthält meist „MCP“, „Obsidian“ oder „LiveSync“). Nicht gemeint sind die CouchDB selbst, „MCP Gateway“, der Webhook Proxy und der Vibecode Agent. Ist es nicht eindeutig, den Nutzer fragen. Läuft der Server nicht als Add-on, nimmst du die Adresse, die der Nutzer bisher in claude.ai für Obsidian eingetragen hat.
+2. `homeassistant_ha_addon_info` mit dessen Slug: `hostname` ablesen, dazu den Port im Container (linke Seite unter `network`, z. B. `8787/tcp`). Die Adresse lautet `http://<hostname>:<Port>/mcp`. Steht in der Info oder im bisherigen Connector ein anderer Pfad als `/mcp`, diesen nehmen.
+3. Token: `homeassistant_ha_get_addon_options` des MCP-Add-ons; meist eine Option wie `MCP_AUTH_TOKEN`, `auth_token` oder ein Passwort. Ohne Treffer den Nutzer fragen. Den Token nie im Chat wiederholen.
+4. Gateway-Optionen lesen: `homeassistant_ha_get_addon_options`, Slug `69f80de3_mcp_gateway` (sonst Slug von „MCP Gateway“ aus Schritt 7.1). An `servers` anhängen: `{"name": "obsidian", "url": "http://<hostname>:<Port>/mcp", "token": "<Token>"}` (`token` weglassen, wenn der Server keinen verlangt). Mit `homeassistant_ha_set_addon_options` die **vollständigen** Optionen schreiben, `ha_agent_key` muss drinbleiben.
+5. Dem Nutzer sagen, dass der Neustart diese Verbindung trennt und er danach einen neuen Chat beginnt. Nach seinem Ja `homeassistant_ha_restart_addon` mit dem Gateway-Slug; ein Fehler oder Timeout dabei ist normal.
+6. Im neuen Chat gibt es Werkzeuge `obsidian_…`, im Gateway-Protokoll steht `Targets: homeassistant, obsidian`. Dann den bisherigen Obsidian-Connector in claude.ai abschalten, sonst sind die Werkzeuge doppelt da.
 
-Obsidian ist nur erreichbar, solange der PC läuft und Obsidian offen ist; Home Assistant bleibt davon unberührt. Andere Server (jeder HTTP-MCP-Server, npm-Server per `npx`) bindest du später genauso an. Der Nutzer gibt dir dafür den Link `https://raw.githubusercontent.com/axelcypher/hassio-mcp-gateway/main/CLAUDE-ADD-SERVER.md`.
+Obsidian läuft so über die CouchDB in Home Assistant und braucht keinen eingeschalteten PC. Weitere MCP-Server (jeder HTTP-MCP-Server, npm-Server per `npx`) bindest du später genauso an; der Nutzer gibt dir dafür den Link `https://raw.githubusercontent.com/axelcypher/hassio-mcp-gateway/main/CLAUDE-ADD-SERVER.md`.
 
 ## Prüfen
 
@@ -180,7 +180,8 @@ Obsidian ist nur erreichbar, solange der PC läuft und Obsidian offen ist; Home 
 | claude.ai erreicht nichts | Reparaturen prüfen (Neustart aus Schritt 3.6 erledigt?); Webhook Proxy einmal neu starten; Adresse im Protokoll mit der im Connector vergleichen, Connector neu anlegen |
 | claude.ai meldet Fehler, unter Einstellungen > System > Protokolle meldet `mcp_proxy` einen Verbindungsfehler | Gateway > Tab „Netzwerk“: Port 3000 eintragen, speichern, neu starten; `mcp_server_url` = `http://<IP von Home Assistant>:3000/private_…` (gleicher Pfad), Webhook Proxy neu starten |
 | Anmeldung (Schritt 6) scheitert | Konto ohne „Kann sich nur aus dem lokalen Netzwerk anmelden“ nehmen; Connector neu anlegen; sonst Schritt 6 „Abschalten“ |
-| Keine `obsidian_…`-Werkzeuge | PC aus, Obsidian zu, Binding Host noch `127.0.0.1`, Firewall, Schrägstrich fehlt. Gateway-Protokoll: `Skipped server …` nennt Fehler im Eintrag |
+| Keine `obsidian_…`-Werkzeuge | MCP-Add-on läuft nicht; Hostname, Port oder Pfad falsch (Schritt 7.2); Token falsch. Gateway-Protokoll: `Skipped server …` nennt Fehler im Eintrag, Warnungen mit `upstream 'obsidian'` den Verbindungsfehler |
+| Protokoll des MCP-Add-ons: `Forbidden: Host not allowed` | Der Server läuft ohne Token und nimmt nur lokale Aufrufe an: im MCP-Add-on einen Token setzen und in den Gateway-Eintrag übernehmen |
 | Webhook-Adresse ist nach außen gelangt | Webhook Proxy deinstallieren, Gateway neu starten (installiert ihn neu, neue Adresse), Home Assistant neu starten, Connector mit der neuen Adresse neu anlegen; Schritt 6 anbieten |
 
 ## Rückweg
@@ -191,7 +192,7 @@ Jeweils nach Ja des Nutzers:
 - **Home Assistant startet nicht sauber:** Sicherung aus Schritt 1 zurückspielen.
 - **Zugang von außen weg:** Connector löschen. Im Gateway unter Konfiguration > „nicht genutzte optionale Konfigurationsoptionen anzeigen“ `setup_webhook_proxy` ausschalten, speichern (sonst installiert es den Proxy beim nächsten Start wieder). Mit dem Vibecode Agent (`ha_delete_file`, vorher Checkpoint) in `/config` den Ordner `custom_components/mcp_proxy/` und die Datei `.mcp_proxy_config.json` löschen (geht das nicht: Add-on „File editor“), Webhook Proxy deinstallieren, sein Repository im Store entfernen, Home Assistant neu starten.
 - **Gateway oder Vibecode Agent weg:** Add-on deinstallieren, Repository im Store entfernen. Ohne Vibecode Agent den alten Home-Assistant-Connector wieder einschalten.
-- **Obsidian:** Eintrag aus `servers` entfernen (wie Schritt 7.3 bis 7.5), Binding Host zurück auf `127.0.0.1`, HTTP-Server aus.
+- **Obsidian:** Eintrag aus `servers` entfernen (wie Schritt 7.4 und 7.5), den bisherigen Obsidian-Connector in claude.ai wieder einschalten.
 
 ## Kosten
 
@@ -205,5 +206,4 @@ Jeweils nach Ja des Nutzers:
 - HA Vibecode Agent: https://github.com/Coolver/home-assistant-vibecode-agent
 - Webhook Proxy, Doku: https://github.com/homeassistant-ai/ha-mcp/blob/master/homeassistant-addon-webhook-proxy/DOCS.md
 - Offizielle Integration: https://www.home-assistant.io/integrations/mcp_server/ · KI-Werkzeuge: https://www.home-assistant.io/integrations/llm/#list-of-home-assistant-ai-tools
-- Obsidian „Local REST API with MCP“: https://github.com/coddingtonbear/obsidian-local-rest-api
 - Claude Custom Connectors: https://claude.com/docs/connectors/custom

@@ -7,6 +7,7 @@
 
 | Art | Eintrag | Hinweis |
 | --- | --- | --- |
+| MCP-Server als Home-Assistant-Add-on | `url` = `http://<hostname>:<Port>/mcp`, optional `token` | `hostname` und Port im Container aus `homeassistant_ha_addon_info` (Port: linke Seite unter `network`), Token meist in den Optionen des Add-ons |
 | HTTP-MCP-Server (im Heimnetz oder im Internet) | `url`, optional `token` | Streamable HTTP; eine Adresse mit `/sse` am Ende nutzt SSE. `token` geht als `Authorization: Bearer …` mit |
 | npm-Server, den das Gateway selbst startet | `command`, optional `env` | `npx -y <paket> <argumente>`. Node.js ist im Add-on, Python (`uvx`) und Docker nicht |
 
@@ -37,13 +38,9 @@ Ein Server, der offline ist, wird übersprungen. Die übrigen Werkzeuge, auch Ho
 
 ## Beispiele
 
-**Obsidian** mit dem Plugin „Local REST API with MCP“:
+**Obsidian über CouchDB** (Self-hosted LiveSync, MCP-Server als Add-on): `homeassistant_ha_list_installed_addons` zeigt das MCP-Add-on, `homeassistant_ha_addon_info` den Hostnamen und Port, `homeassistant_ha_get_addon_options` den Token. Eintrag: `{"name": "obsidian", "url": "http://<hostname>:<Port>/mcp", "token": "<Token>"}`. Danach den bisherigen Obsidian-Connector in claude.ai abschalten. Meldet das MCP-Add-on `Forbidden: Host not allowed`, läuft es ohne Token: dort einen setzen und im Eintrag übernehmen.
 
-1. Der Nutzer stellt in Obsidian unter Einstellungen > Local REST API „Enable HTTP server“ an (Port 27123), setzt den Binding Host von `127.0.0.1` auf `0.0.0.0` und kopiert den API-Schlüssel. Fragt Windows nach der Firewall: „Zulassen“ nur für private Netzwerke.
-2. Dem PC im Router eine feste Adresse geben (FRITZ!Box: Heimnetz > Netzwerk > Gerät bearbeiten > „Diesem Netzwerkgerät immer die gleiche IPv4-Adresse zuweisen“).
-3. Eintrag: `{"name": "obsidian", "url": "http://<IP des PCs>:27123/mcp/", "token": "<API-Schlüssel>"}`. Der Schrägstrich am Ende gehört dazu.
-
-Obsidian ist nur erreichbar, solange der PC läuft und Obsidian offen ist.
+**Obsidian ohne CouchDB** (Plugin „Local REST API with MCP“ auf dem PC): im Plugin „Enable HTTP server“ an, Binding Host `0.0.0.0`, API-Schlüssel kopieren; Eintrag `{"name": "obsidian", "url": "http://<IP des PCs>:27123/mcp/", "token": "<API-Schlüssel>"}`. Geht nur, solange der PC läuft und Obsidian offen ist.
 
 **npm-Server**, z. B. Sequential Thinking: `{"name": "denken", "command": "npx -y @modelcontextprotocol/server-sequential-thinking"}`. Beim ersten Start lädt `npx` das Paket, das dauert einige Sekunden.
 

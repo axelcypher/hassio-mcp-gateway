@@ -64,13 +64,13 @@ Example in YAML mode of the Configuration tab:
 ```yaml
 servers:
   - name: obsidian
-    url: http://192.168.1.20:27123/mcp/
-    token: <API key of the Obsidian plugin "Local REST API">
+    url: http://<hostname of the MCP add-on>:8787/mcp
+    token: <its token>
 ```
 
-For Obsidian, enable **HTTP server** in the plugin "Local REST API" and bind it
-to your LAN address. A server that is offline is skipped, the other tools keep
-working. Claude can add servers itself, see
+A server that runs as an add-on is reached by its hostname (shown on its Info
+page) and the port inside its container. A server that is offline is skipped,
+the other tools keep working. Claude can add servers itself, see
 [CLAUDE-ADD-SERVER.md](https://github.com/axelcypher/hassio-mcp-gateway/blob/main/CLAUDE-ADD-SERVER.md).
 
 ## Why the add-on asks for Supervisor access
