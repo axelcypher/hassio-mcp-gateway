@@ -24,6 +24,11 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps({"status": "healthy", "version": "ci"}).encode())
 HTTPServer(("0.0.0.0", 8099), H).serve_forever()
 ' >/dev/null
+# wait until the fake agent answers, so the gateway's start-up check sees it
+for _ in $(seq 1 30); do
+  docker exec mcpgw-agent wget -qO- http://127.0.0.1:8099/api/health >/dev/null 2>&1 && break
+  sleep 1
+done
 
 mkdir -p "$work/data"
 echo '{"ha_agent_key":"ci-key","ha_agent_url":"http://mcpgw-agent:8099"}' > "$work/data/options.json"
