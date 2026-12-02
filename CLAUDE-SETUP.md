@@ -118,15 +118,23 @@ Abweichungen:
 
 Der Connector gilt auch in der Desktop- und der Handy-App von Claude. Claude Code: `claude mcp add --transport http zuhause <WEBHOOK-URL>`.
 
-## 6. Härten: Anmeldung mit dem Home-Assistant-Konto (empfohlen)
+## 6. Optional: Anmeldung mit dem Home-Assistant-Konto anbieten
 
-Ohne diesen Schritt ist die Webhook-Adresse der einzige Schlüssel. Mit ihm muss sich jede neue Verbindung zusätzlich mit einem Home-Assistant-Konto anmelden (Funktion als Beta markiert, gegen claude.ai getestet).
+Nicht Standard, der Nutzer entscheidet. Biete es nach Schritt 5 einmal an, ebenso wenn er nach Sicherheit fragt oder die Adresse nach außen gelangt sein könnte. Sag es in etwa so: „Bisher schützt nur die geheime Adresse den Zugang. Wer sie kennt, hat Admin-Zugang zu deinem Home Assistant. Mit einer Zusatzanmeldung muss sich jede neue Verbindung außerdem mit deinem Home-Assistant-Konto anmelden. Die Funktion ist beim Webhook Proxy als Beta markiert und gegen claude.ai getestet. Soll ich sie einschalten?“ Sagt er nein, weiter mit Schritt 7.
 
-1. Webhook Proxy > Konfiguration: unten „nicht genutzte optionale Konfigurationsoptionen anzeigen“ einschalten.
-2. `enable_oauth` an, `oauth_mode` auf `ha_auth`. Speichern, **das Add-on** neu starten (Home Assistant nicht nötig).
-3. In claude.ai den Connector `Zuhause` **löschen und neu anlegen** wie in Schritt 5 (claude.ai merkt sich die Anmeldeart je Connector). Erkannte Einstellungen lassen („Sign in now“ bzw. „when needed“, „Use Claude's published identity“), OAuth-Felder leer. „Connect“ öffnet die Anmeldung von Home Assistant: mit einem Admin-Konto anmelden, zustimmen.
+**Einschalten** (machst du selbst, der Nutzer bestätigt nur):
 
-Klappt es nicht: `enable_oauth` aus, **Home Assistant** neu starten (nach Rückfrage; beim Abschalten reicht ein Add-on-Neustart nicht), Connector löschen und neu anlegen.
+1. Vorher sagen: Danach antwortet der Connector nicht mehr, bis der Nutzer ihn in claude.ai gelöscht und neu angelegt und sich einmal mit seinem Home-Assistant-Konto angemeldet hat. Erst nach seinem Ja weiter.
+2. `homeassistant_ha_get_addon_options`, Slug `81f33d0f_ha_mcp_webhook_proxy` (sonst den Slug von „Nabu Casa - Webhook Proxy for HA MCP“ aus `homeassistant_ha_list_installed_addons`). `enable_oauth: true` und `oauth_mode: "ha_auth"` ergänzen und mit `homeassistant_ha_set_addon_options` die **vollständigen** Optionen schreiben (`mcp_server_url` muss drinbleiben).
+3. `homeassistant_ha_restart_addon` mit demselben Slug. Home Assistant selbst nicht neu starten. Ein Fehler bei diesem Aufruf ist möglich, der Neustart läuft trotzdem.
+4. Der Nutzer löscht in claude.ai den Connector `Zuhause` und legt ihn neu an wie in Schritt 5 (claude.ai merkt sich die Anmeldeart je Connector). Erkannte Einstellungen lassen („Sign in now“ bzw. „when needed“, „Use Claude's published identity“), OAuth-Felder leer; verlangt claude.ai ein Client Secret, geht jeder Wert. „Connect“ öffnet die Anmeldung von Home Assistant: mit einem Admin-Konto anmelden, zustimmen.
+5. Neuer Chat: Die Werkzeuge `homeassistant_…` sind wieder da.
+
+Ohne Connector (z. B. weil er gerade nicht verbunden ist) klickt der Nutzer Schritt 2 und 3 selbst: Webhook Proxy > Konfiguration > unten „nicht genutzte optionale Konfigurationsoptionen anzeigen“, `enable_oauth` an, `oauth_mode` auf `ha_auth`, speichern, Add-on neu starten.
+
+**Zugang entziehen**, z. B. für ein verlorenes Handy: Home Assistant > Profil > Sicherheit > das Aktualisierungs-Token des Connectors löschen.
+
+**Abschalten oder klappt nicht:** Der Nutzer stellt in der Konfiguration des Webhook Proxys `enable_oauth` aus und speichert. Dann **Home Assistant** neu starten (nach Rückfrage; laut Doku des Proxys reicht beim Abschalten ein Add-on-Neustart nicht). Danach den Connector löschen und neu anlegen.
 
 ## 7. Obsidian und weitere MCP-Server (optional)
 
@@ -171,9 +179,9 @@ Obsidian ist nur erreichbar, solange der PC läuft und Obsidian offen ist; Home 
 | Keine Adresse mit `ui.nabu.casa` | Fernsteuerung von Home Assistant Cloud einschalten, Gateway neu starten |
 | claude.ai erreicht nichts | Reparaturen prüfen (Neustart aus Schritt 3.6 erledigt?); Webhook Proxy einmal neu starten; Adresse im Protokoll mit der im Connector vergleichen, Connector neu anlegen |
 | claude.ai meldet Fehler, unter Einstellungen > System > Protokolle meldet `mcp_proxy` einen Verbindungsfehler | Gateway > Tab „Netzwerk“: Port 3000 eintragen, speichern, neu starten; `mcp_server_url` = `http://<IP von Home Assistant>:3000/private_…` (gleicher Pfad), Webhook Proxy neu starten |
-| Anmeldung (Schritt 6) scheitert | Konto ohne „Kann sich nur aus dem lokalen Netzwerk anmelden“ nehmen; Connector neu anlegen |
+| Anmeldung (Schritt 6) scheitert | Konto ohne „Kann sich nur aus dem lokalen Netzwerk anmelden“ nehmen; Connector neu anlegen; sonst Schritt 6 „Abschalten“ |
 | Keine `obsidian_…`-Werkzeuge | PC aus, Obsidian zu, Binding Host noch `127.0.0.1`, Firewall, Schrägstrich fehlt. Gateway-Protokoll: `Skipped server …` nennt Fehler im Eintrag |
-| Webhook-Adresse ist nach außen gelangt | Webhook Proxy deinstallieren, Gateway neu starten (installiert ihn neu, neue Adresse), Home Assistant neu starten, Connector mit der neuen Adresse neu anlegen |
+| Webhook-Adresse ist nach außen gelangt | Webhook Proxy deinstallieren, Gateway neu starten (installiert ihn neu, neue Adresse), Home Assistant neu starten, Connector mit der neuen Adresse neu anlegen; Schritt 6 anbieten |
 
 ## Rückweg
 
