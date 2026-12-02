@@ -5,16 +5,16 @@ set -eu
 DATA=/data
 OPTIONS="$DATA/options.json"
 opt() { jq -r --arg k "$1" '.[$k] // empty' "$OPTIONS"; }
+say() { echo "[mcp-gateway] $*"; }
 
 HA_AGENT_KEY="$(opt ha_agent_key)"
 HA_AGENT_URL="$(opt ha_agent_url)"
-OBSIDIAN_URL="$(opt obsidian_url)"
-OBSIDIAN_TOKEN="$(opt obsidian_token)"
+SETUP_PROXY="$(jq -r 'if .setup_webhook_proxy == false then "false" else "true" end' "$OPTIONS")"
 # Home Assistant derives this hostname from the agent's repository URL, so it is the same everywhere.
 : "${HA_AGENT_URL:=http://a22e6bb0-home-assistant-cursor-agent:8099}"
 
 if [ -z "$HA_AGENT_KEY" ]; then
-  echo "[mcp-gateway] Agent Key is missing. Copy it from the HA Vibecode Agent's web UI into the Configuration tab, save, start again." >&2
+  say "Agent Key is missing. Copy it from the HA Vibecode Agent's web UI into the Configuration tab, save, start again." >&2
   exit 1
 fi
 
@@ -26,53 +26,67 @@ if [ ! -s "$SECRET_FILE" ]; then
   printf '/private_%s' "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" > "$SECRET_FILE"
 fi
 SECRET_PATH="$(cat "$SECRET_FILE")"
-
-CONFIG="$DATA/agentgateway.yaml"
-cat > "$CONFIG" <<CFG
-config:
-  adminAddr: 127.0.0.1:15000
-binds:
-  - port: 3000
-    listeners:
-      - routes:
-          - name: claude
-            matches:
-              - path:
-                  exact: ${SECRET_PATH}
-            backends:
-              - mcp:
-                  prefixMode: always
-                  failureMode: failOpen
-                  targets:
-                    - name: homeassistant
-                      stdio:
-                        cmd: home-assistant-mcp
-CFG
-
-if [ -n "$OBSIDIAN_URL" ]; then
-  cat >> "$CONFIG" <<CFG
-                    - name: obsidian
-                      mcp:
-                        host: ${OBSIDIAN_URL}
-CFG
-  if [ -n "$OBSIDIAN_TOKEN" ]; then
-    printf '%s' "$OBSIDIAN_TOKEN" > "$DATA/obsidian_token"
-    cat >> "$CONFIG" <<CFG
-                      policies:
-                        backendAuth:
-                          key:
-                            file: $DATA/obsidian_token
-CFG
-  fi
+# Session key, so agentgateway does not write a generated one into its config file.
+KEY_FILE="$DATA/session_key"
+if [ ! -s "$KEY_FILE" ]; then
+  head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$KEY_FILE"
 fi
 
-# the MCP client of the HA Vibecode Agent reads HA_AGENT_URL and HA_AGENT_KEY from the environment
-export HA_AGENT_URL HA_AGENT_KEY
+# Additional MCP servers from the option "servers": keep the valid ones, report the rest.
+SERVERS="$(jq -c '
+  reduce (.servers // [])[] as $s ({ok: [], skipped: [], seen: ["homeassistant"]};
+    ($s.name // "") as $n
+    | (($s.url // "") != "") as $u
+    | (($s.command // "") | test("\\S")) as $c
+    | if $n == "" then .skipped += ["(no name): needs a name"]
+      elif any(.seen[]; . == $n) then .skipped += [$n + ": name already used"]
+      elif ($u and $c) then .skipped += [$n + ": set url or command, not both"]
+      elif ($u or $c) | not then .skipped += [$n + ": needs url or command"]
+      else .ok += [$s] | .seen += [$n] end)' "$OPTIONS")"
+echo "$SERVERS" | jq -r '.skipped[]' | while IFS= read -r line; do say "Skipped server $line"; done
+
+# JSON is valid YAML, so agentgateway reads this file as its usual config.
+CONFIG="$DATA/agentgateway.yaml"
+echo "$SERVERS" | jq \
+  --arg secret "$SECRET_PATH" --rawfile session "$KEY_FILE" --arg agent_url "$HA_AGENT_URL" --arg agent_key "$HA_AGENT_KEY" '
+  def envmap: [split(";")[] | capture("^\\s*(?<k>[A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(?<v>.*?)\\s*$")] | map({(.k): .v}) | add // {};
+  def target:
+    if (.url // "") != "" then
+      {name: .name}
+      + (if (.url | test("/sse/?$")) then {sse: {host: .url}} else {mcp: {host: .url}} end)
+      + (if (.token // "") != "" then {policies: {backendAuth: {key: .token}}} else {} end)
+    else
+      [.command | splits("\\s+") | select(. != "")] as $p
+      | {name: .name, stdio: ({cmd: $p[0], args: $p[1:]}
+          + (if (.env // "") != "" then {env: (.env | envmap)} else {} end))}
+    end;
+  {
+    config: {adminAddr: "127.0.0.1:15000", session: {key: ($session | rtrimstr("\n"))}},
+    binds: [{port: 3000, listeners: [{routes: [{
+      name: "claude",
+      matches: [{path: {exact: $secret}}],
+      backends: [{mcp: {
+        prefixMode: "always",
+        failureMode: "failOpen",
+        targets: ([{name: "homeassistant", stdio: {cmd: "home-assistant-mcp",
+                    env: {HA_AGENT_URL: $agent_url, HA_AGENT_KEY: $agent_key}}}]
+                  + (.ok | map(target)))
+      }}]
+    }]}]}]
+  }' > "$CONFIG"
+
 node /check-agent.mjs "$HA_AGENT_URL" "$HA_AGENT_KEY" || true
 
-echo "[mcp-gateway] Targets: homeassistant${OBSIDIAN_URL:+, obsidian}"
-echo "[mcp-gateway] ------------------------------------------------------------"
-echo "[mcp-gateway] mcp_server_url for the Webhook Proxy:"
-echo "[mcp-gateway] http://$(cat /proc/sys/kernel/hostname):3000${SECRET_PATH}"
-echo "[mcp-gateway] ------------------------------------------------------------"
+INTERNAL_URL="http://$(cat /proc/sys/kernel/hostname):3000${SECRET_PATH}"
+say "Targets: $(echo "$SERVERS" | jq -r '["homeassistant"] + (.ok | map(.name)) | join(", ")')"
+say "------------------------------------------------------------"
+say "mcp_server_url for the Webhook Proxy:"
+say "${INTERNAL_URL}"
+say "------------------------------------------------------------"
+
+# installs and configures the Webhook Proxy in the background (only it gets the Supervisor token)
+if [ "$SETUP_PROXY" = "true" ]; then
+  node /setup-proxy.mjs "$INTERNAL_URL" &
+fi
+unset SUPERVISOR_TOKEN HASSIO_TOKEN 2>/dev/null || true
 exec agentgateway -f "$CONFIG"

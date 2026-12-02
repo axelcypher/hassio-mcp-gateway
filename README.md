@@ -5,9 +5,9 @@
 A Home Assistant add-on that gives Claude one MCP endpoint for
 
 - **Home Assistant**, through the [HA Vibecode Agent](https://github.com/Coolver/home-assistant-vibecode-agent): automations, scripts, helpers, dashboards, files, add-ons and HACS, with a git history and rollback for every change, and
-- **Obsidian**, optionally, through your Obsidian MCP server.
+- **any other MCP servers** you add, for example Obsidian. Claude can add them for you.
 
-With the [Nabu Casa - Webhook Proxy for HA MCP](https://github.com/homeassistant-ai/ha-mcp) in front, claude.ai reaches it over your existing Home Assistant Cloud address. No domain, no port forwarding.
+The add-on sets up the [Nabu Casa - Webhook Proxy for HA MCP](https://github.com/homeassistant-ai/ha-mcp) by itself, so claude.ai reaches it over your existing Home Assistant Cloud address. No domain, no port forwarding. The only thing you enter is the Agent Key.
 
 ## Set up with Claude
 
@@ -15,6 +15,12 @@ Paste this into a new Claude chat (claude.ai, the app or Claude Code) and Claude
 
 ```
 Richte mir bitte Home Assistant und Obsidian mit Claude ein. Folge dieser Anleitung: https://raw.githubusercontent.com/axelcypher/hassio-mcp-gateway/main/CLAUDE-SETUP.md
+```
+
+Once it runs, Claude can add further MCP servers to the gateway. Ask for one and add:
+
+```
+Binde diesen MCP-Server an mein Gateway an: <Name oder Link>. Anleitung: https://raw.githubusercontent.com/axelcypher/hassio-mcp-gateway/main/CLAUDE-ADD-SERVER.md
 ```
 
 ## Install
@@ -28,7 +34,8 @@ Requirements: Home Assistant OS (or Supervised) on amd64 or aarch64.
 ## How it is built
 
 - [agentgateway](https://agentgateway.dev) 1.7.0 serves one MCP endpoint on a random secret path, no port on your network.
-- The MCP client of the HA Vibecode Agent ([`@coolver/home-assistant-mcp`](https://www.npmjs.com/package/@coolver/home-assistant-mcp)) runs inside as a stdio target.
+- The MCP client of the HA Vibecode Agent ([`@coolver/home-assistant-mcp`](https://www.npmjs.com/package/@coolver/home-assistant-mcp)) runs inside as a stdio target; further servers from the option `servers` are added next to it. If one is offline, the others keep working.
+- At start, a small script uses the Supervisor API to add, install, configure and start the Webhook Proxy, then prints the address for claude.ai. agentgateway itself runs without the Supervisor token.
 - Images for amd64 and aarch64 are built and smoke-tested by GitHub Actions and published to GHCR.
 
 ## License

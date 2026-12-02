@@ -28,7 +28,7 @@ COPY --from=agentgateway /app/agentgateway /usr/local/bin/agentgateway
 # fails the build if the binary does not run on this base image
 RUN agentgateway --version
 
-COPY check-agent.mjs /check-agent.mjs
+COPY check-agent.mjs setup-proxy.mjs /
 COPY run.sh /run.sh
 RUN sed -i 's/\r$//' /run.sh && chmod a+x /run.sh
 

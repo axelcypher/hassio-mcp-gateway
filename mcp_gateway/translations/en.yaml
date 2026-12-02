@@ -5,11 +5,11 @@ configuration:
   ha_agent_url:
     name: Agent URL
     description: Leave empty. Only needed if the log says the agent is not reachable. Default is http://a22e6bb0-home-assistant-cursor-agent:8099
-  obsidian_url:
-    name: Obsidian MCP URL
-    description: Optional. Address of your Obsidian MCP server, for the Obsidian plugin "Local REST API" e.g. http://192.168.1.20:27123/mcp/
-  obsidian_token:
-    name: Obsidian API key
-    description: Optional. The API key of your Obsidian MCP server.
+  servers:
+    name: More MCP servers
+    description: Optional. One entry per server with a name (lowercase letters, digits, dashes) and either url (HTTP MCP server, optional token sent as Bearer) or command (npm-based server, e.g. "npx -y some-mcp-server", optional env as KEY=VALUE;KEY2=VALUE2). Restart the add-on after changes.
+  setup_webhook_proxy:
+    name: Set up the Webhook Proxy
+    description: On by default. Installs and configures the "Nabu Casa - Webhook Proxy for HA MCP" add-on so that claude.ai can reach this gateway. Turn off to manage the proxy yourself.
 network:
   3000/tcp: Leave empty. Only for troubleshooting, the Webhook Proxy uses the internal address.
