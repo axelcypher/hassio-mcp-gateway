@@ -1,0 +1,4 @@
+# hadolint läuft im Standard-Workflow (ci-workflows ha-addon.yml) mit --failure-threshold warning.
+# DL3008: Debian-Pakete (jq, ca-certificates) nicht gepinnt, die Basis node:24-trixie-slim ist gepinnt.
+ignored:
+  - DL3008
