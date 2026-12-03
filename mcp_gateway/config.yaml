@@ -7,7 +7,6 @@ arch:
   - amd64
   - aarch64
 image: ghcr.io/axelcypher/hassio-mcp-gateway
-startup: application
 ports:
   3000/tcp: null
 options:
