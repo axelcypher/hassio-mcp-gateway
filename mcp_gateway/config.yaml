@@ -6,9 +6,7 @@ url: https://github.com/axelcypher/hassio-mcp-gateway
 arch:
   - amd64
   - aarch64
-image: ghcr.io/axelcypher/{arch}-addon-mcp-gateway
-startup: application
-boot: auto
+image: ghcr.io/axelcypher/hassio-mcp-gateway
 ports:
   3000/tcp: null
 options:
