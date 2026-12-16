@@ -97,10 +97,10 @@ Der Connector gilt auch in der Desktop- und Handy-App. Claude Code: `claude mcp 
 Ein vorhandener Zugang bleibt, wie er ist. Du baust ihn nicht um und änderst nichts an dessen Add-on oder Server. Du hängst ihn nur zusätzlich ans Gateway, damit alles über einen Connector geht. Will der Nutzer das nicht oder klappt es nicht, bleibt er ein eigener Connector. Das ist auch in Ordnung.
 
 1. Frag den Nutzer nach der Adresse, unter der der Server im Heimnetz erreichbar ist, z. B. `https://<IP von Home Assistant>:8765/mcp`, und ob er einen Token verlangt. Lies sie nicht aus fremden Add-ons aus (siehe „So arbeitest du“).
-2. `homeassistant_ha_get_addon_options`, Slug `69f80de3_mcp_gateway` (sonst den Slug von „MCP Gateway“ aus `homeassistant_ha_list_installed_addons`). An `servers` anhängen: `{"name": "obsidian", "url": "<Adresse>", "token": "<Token>"}`. `token` weglassen, wenn keiner nötig ist. `"insecure": true` dazu, wenn die Adresse mit `https://` beginnt und der Server ein eigenes Zertifikat hat (Browser warnt). Den Token tippt der Nutzer in den Chat. Wiederhole ihn nicht.
+2. Den Nutzer bitten, in der Seitenleiste von Home Assistant „MCP Freigaben“ zu öffnen und bei „Add-ons (Home Assistant)“ auf „30 min“ zu klicken (siehe „Freigaben“). `homeassistant_ha_get_addon_options`, Slug `69f80de3_mcp_gateway` (sonst den Slug von „MCP Gateway“ aus `homeassistant_ha_list_installed_addons`). An `servers` anhängen: `{"name": "obsidian", "url": "<Adresse>", "token": "<Token>"}`. `token` weglassen, wenn keiner nötig ist. `"insecure": true` dazu, wenn die Adresse mit `https://` beginnt und der Server ein eigenes Zertifikat hat (Browser warnt). Den Token tippt der Nutzer in den Chat. Wiederhole ihn nicht.
 3. `homeassistant_ha_set_addon_options` mit den **vollständigen** Optionen, `ha_agent_key` muss drinbleiben.
 4. Dem Nutzer sagen, dass der Neustart die Verbindung trennt und er danach einen neuen Chat beginnt. Nach seinem Ja `homeassistant_ha_restart_addon` mit dem Gateway-Slug. Ein Fehler oder Timeout dabei ist normal.
-5. Im neuen Chat gibt es Werkzeuge `obsidian_…`. Erst dann den bisherigen Connector dafür abschalten, sonst sind die Werkzeuge doppelt da. Fehlen sie: `homeassistant_ha_addon_logs` des Gateways, `lines: 40`. `Skipped server …` nennt einen Fehler im Eintrag, `upstream 'obsidian'` einen Verbindungsfehler (Adresse, Token, Zertifikat).
+5. Im neuen Chat gibt es Werkzeuge `obsidian_…`. Sie dürfen zunächst nur lesen. Soll Claude dort dauerhaft schreiben, stellt der Nutzer den Server auf der Seite „MCP Freigaben“ auf „immer frei“. Erst dann den bisherigen Connector dafür abschalten, sonst sind die Werkzeuge doppelt da. Fehlen sie: `homeassistant_ha_addon_logs` des Gateways, `lines: 40`. `Skipped server …` nennt einen Fehler im Eintrag, `upstream 'obsidian'` einen Verbindungsfehler (Adresse, Token, Zertifikat).
 
 Weitere Server später: `CLAUDE-ADD-SERVER.md`.
 
@@ -110,6 +110,14 @@ Weitere Server später: `CLAUDE-ADD-SERVER.md`.
 2. Lesen: `homeassistant_ha_list_automations` mit `ids_only=true`.
 3. Schreiben mit Sicherheitsnetz: `homeassistant_ha_create_checkpoint`, Helfer `input_boolean` „MCP-Test“ anlegen und löschen, `homeassistant_ha_end_checkpoint`.
 4. Handy-App mit WLAN aus: eine Frage zu Home Assistant.
+
+## Freigaben
+
+Ab Version 1.3.0 darf Claude über das Gateway standardmäßig nur lesen. Home Assistant selbst bleibt frei, außer den Werkzeugen, die Add-ons umstellen, stoppen, neu starten, deinstallieren oder aktualisieren. Freigegeben wird auf der Seite **MCP Freigaben** in der Seitenleiste von Home Assistant, für 30 min, 2 h oder 8 h, danach gilt wieder nur lesen. Du kannst die Seite nicht öffnen und nichts selbst freigeben.
+
+- Antwortet ein Werkzeug mit `unknown resource`, fehlt die Freigabe. Sag dem Nutzer genau, welche Zeile er auf der Seite freigeben soll (Server, „Add-ons (Home Assistant)“ oder „Root-SSH <Host>“), und wie lange du sie brauchst. Danach rufst du das Werkzeug noch einmal auf, ein neuer Chat ist nicht nötig.
+- Bitte um die kürzeste Dauer, die reicht. Ist eine Freigabe abgelaufen, fragst du neu.
+- Root-SSH auf Proxmox (`ssh_hosts`, `ssh_exec`): Der Nutzer trägt den Host auf der Seite ein und fügt den dort angezeigten Befehl einmal in der Proxmox-Oberfläche unter „>_ Shell“ ein. Befehle in Containern laufen über `pct exec <ID> -- <Befehl>`. Root kann alles auf dem Host: vor Änderungen fragst du wie bei Home Assistant.
 
 ## Arbeitsweise danach
 
@@ -127,6 +135,8 @@ Weitere Server später: `CLAUDE-ADD-SERVER.md`.
 | Anmeldung in claude.ai scheitert | Konto nehmen, das sich von außen anmelden darf. Connector löschen und neu anlegen (claude.ai merkt sich die Anmeldeart je Connector) |
 | claude.ai erreicht nichts | Neustart aus Schritt 3.6 erledigt? Webhook Proxy neu starten, Adresse im Connector mit der im Protokoll vergleichen |
 | `mcp_proxy` meldet in den HA-Protokollen einen Verbindungsfehler zum Gateway | Gateway > Netzwerk: Port 3000 eintragen, neu starten. Im Webhook Proxy `mcp_server_url` = `http://<IP von Home Assistant>:3000/private_…` (gleicher Pfad) |
+| Werkzeug meldet `unknown resource` | Freigabe fehlt: Nutzer gibt die Zeile auf der Seite „MCP Freigaben“ frei (siehe „Freigaben“) |
+| `ssh_exec`: `SSH refused` | Befehl von der Seite „MCP Freigaben“ beim Host noch einmal in der Proxmox-Shell einfügen |
 | Webhook-Adresse ist nach außen gelangt | Webhook Proxy deinstallieren, Gateway neu starten (neue Adresse), Home Assistant neu starten, Connector neu anlegen |
 
 ## Rückweg

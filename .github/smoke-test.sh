@@ -28,7 +28,7 @@ cleanup() {
   docker logs mcpgw-test 2>&1 | sed -E 's#/private_[0-9a-f]+#/private_<secret>#' || true
   echo "----- AppArmor denials -----"
   denials
-  docker rm -f mcpgw-test mcpgw-agent mcpgw-tls >/dev/null 2>&1 || true
+  docker rm -f mcpgw-test mcpgw-agent mcpgw-tls mcpgw-pve >/dev/null 2>&1 || true
   docker network rm mcpgw-net >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -63,8 +63,9 @@ cat > "$work/data/options.json" <<'JSON'
 JSON
 # --init like the Supervisor (init: true), no Supervisor token: the add-on has no Supervisor access
 inlog() { docker logs mcpgw-test > "$work/log" 2>&1 || true; grep -q -- "$1" "$work/log"; }
+# MCP_SWITCH_ALLOW: the grants page answers only the Supervisor's Ingress proxy; the test calls it from inside
 docker run -d --name mcpgw-test --init "${apparmor[@]}" --network mcpgw-net -p 127.0.0.1:3000:3000 \
-  -v "$work/data:/data" "$IMAGE" >/dev/null
+  -e MCP_SWITCH_ALLOW=127.0.0.1 -v "$work/data:/data" "$IMAGE" >/dev/null
 
 secret=""
 for _ in $(seq 1 60); do
@@ -75,7 +76,7 @@ for _ in $(seq 1 60); do
 done
 test -n "$secret" || { echo "no secret path in log"; exit 1; }
 inlog "Agent Key accepted" || { echo "agent check line missing"; exit 1; }
-inlog "Targets: homeassistant, extra, tls, strict, denken, offline$" || { echo "targets line wrong"; exit 1; }
+inlog "Targets: homeassistant, ssh, extra, tls, strict, denken, offline$" || { echo "targets line wrong"; exit 1; }
 inlog "Skipped server extra: name already used" || { echo "duplicate not skipped"; exit 1; }
 
 # npx downloads the package once; do that before the first MCP session (runs under the same profile)
@@ -100,9 +101,71 @@ echo "tools: homeassistant $(tools homeassistant), extra $(tools extra), tls $(t
 [ "$(tools tls)" -eq 1 ] || { echo "HTTPS server with insecure: true missing"; exit 1; }
 [ "$(tools strict)" -eq 0 ] || { echo "self-signed certificate accepted without insecure"; exit 1; }
 [ "$(tools denken)" -ge 1 ] || { echo "npx server missing"; exit 1; }
-curl -s "${hdr[@]}" -H "Mcp-Session-Id: $sid" -X POST "$url" \
-  -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"tls_ping","arguments":{}}}' > "$work/call"
+[ "$(tools ssh)" -eq 2 ] || { echo "ssh tools missing"; exit 1; }
+
+# ----- grants: by default only reading -----
+mcall() { # name, arguments (JSON) -> $work/call
+  curl -s "${hdr[@]}" -H "Mcp-Session-Id: $sid" -X POST "$url" \
+    -d "{\"jsonrpc\":\"2.0\",\"id\":$RANDOM,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}" > "$work/call"
+}
+page() { # action, form fields (a=b&c=d): POST to the grants page from inside the container
+  docker exec mcpgw-test node -e 'fetch("http://127.0.0.1:8099/"+process.argv[1],{method:"POST",redirect:"manual",
+    headers:{"Content-Type":"application/x-www-form-urlencoded","X-Remote-User-Display-Name":"CI"},body:process.argv[2]})
+    .then(r=>{if(r.status!==303)process.exit(1)})' "$1" "$2"
+}
+expect() { # name, arguments, "allowed"|"blocked": waits until the gateway has reloaded its rules
+  for _ in $(seq 1 20); do
+    mcall "$1" "$2"
+    if grep -q 'unknown resource' "$work/call"; then got=blocked; else got=allowed; fi
+    [ "$got" = "$3" ] && return 0
+    sleep 1
+  done
+  echo "$1: expected $3, got $got"; cat "$work/call"; exit 1
+}
+for _ in $(seq 1 60); do inlog "Grants: tool catalog read" && break; sleep 2; done
+inlog "Grants: tool catalog read" || { echo "tool catalog not read"; exit 1; }
+code="$(docker exec mcpgw-agent wget -qO- http://mcpgw-test:8099/ 2>&1 || true)"
+echo "$code" | grep -q "403" || { echo "grants page answers other addresses: $code"; exit 1; }
+expect tls_ping '{}' blocked
+expect homeassistant_ha_restart_addon '{"slug":"x"}' blocked
+expect ssh_hosts '{}' allowed
+expect ssh_exec '{"host":"pve","command":"id"}' blocked
+page grant 'kind=server&name=tls&minutes=30'
+expect tls_ping '{}' allowed
 grep -q pong "$work/call" || { echo "tls_ping failed"; cat "$work/call"; exit 1; }
+page end 'kind=server&name=tls'
+expect tls_ping '{}' blocked
+page class 'target=tls&tool=ping&cls=lesen'
+expect tls_ping '{}' allowed
+page grant 'kind=addons&name=addons&minutes=30'
+expect homeassistant_ha_restart_addon '{"slug":"x"}' allowed
+page end 'kind=addons&name=addons'
+expect homeassistant_ha_restart_addon '{"slug":"x"}' blocked
+
+# ----- root SSH with a short-lived certificate on a fake Proxmox host -----
+docker run -d --name mcpgw-pve --network mcpgw-net debian:trixie-slim sleep infinity >/dev/null
+docker exec mcpgw-pve sh -c 'apt-get update -qq && apt-get install -y -qq openssh-server >/dev/null 2>&1 && mkdir -p /run/sshd'
+pve_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' mcpgw-pve)"
+page host-add "name=pve&address=$pve_ip&port=22"
+# setup command exactly as the page shows it (no systemd in the container: reload replaced by starting sshd)
+docker exec mcpgw-test node -e 'fetch("http://127.0.0.1:8099/").then(r=>r.text()).then(t=>{const m=t.match(/<pre>([^<]*sshd -t[^<]*)<\/pre>/);
+  if(!m)process.exit(1);process.stdout.write(m[1].replace(/&#(\d+);/g,(_,c)=>String.fromCharCode(c)))})' > "$work/setup.sh"
+grep -q 'TrustedUserCAKeys' "$work/setup.sh" || { echo "setup command missing on the page"; exit 1; }
+sed -i 's/systemctl reload ssh/true/' "$work/setup.sh"
+docker exec -i mcpgw-pve sh < "$work/setup.sh" | grep -q OK || { echo "setup command failed"; exit 1; }
+docker exec -d mcpgw-pve /usr/sbin/sshd -D -e
+sleep 2
+expect ssh_exec '{"host":"pve","command":"id -un"}' blocked
+page grant 'kind=ssh&name=pve&minutes=30'
+expect ssh_exec '{"host":"pve","command":"id -un"}' allowed
+grep -q 'exit 0\\nroot' "$work/call" || { echo "root command failed"; cat "$work/call"; exit 1; }
+docker exec mcpgw-test ssh-keygen -L -f /data/ssh/grants/pve/key-cert.pub > "$work/cert"
+grep -q 'mcp-pve' "$work/cert" && grep -q 'Valid: from' "$work/cert" || { echo "certificate wrong"; cat "$work/cert"; exit 1; }
+page end 'kind=ssh&name=pve'
+expect ssh_exec '{"host":"pve","command":"id -un"}' blocked
+docker exec mcpgw-test test ! -e /data/ssh/grants/pve/key || { echo "key not deleted after the grant"; exit 1; }
+docker exec mcpgw-test grep -q 'Root-SSH pve beendet' /data/audit.log || { echo "audit entry missing"; exit 1; }
+echo "grants ok"
 
 # Webhook Proxy set up through the (fake) agent's add-on API, address shown in the gateway log
 for _ in $(seq 1 30); do

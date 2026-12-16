@@ -6,6 +6,9 @@ A Home Assistant add-on that gives Claude one MCP endpoint for
 
 - **Home Assistant**, through the [HA Vibecode Agent](https://github.com/Coolver/home-assistant-vibecode-agent): automations, scripts, helpers, dashboards, files, add-ons and HACS, with a git history and rollback for every change, and
 - **any other MCP servers** you add, for example Obsidian. Claude can add them for you.
+- **root on a Proxmox host**, for single commands, also inside containers (`pct exec`).
+
+By default Claude may only read. On the page **MCP Freigaben** in the Home Assistant sidebar you open writing, the add-on tools or root SSH for 30 min, 2 h or 8 h; then it is back to reading by itself. Root SSH uses a certificate that the add-on issues for exactly that time.
 
 The add-on sets up the [Nabu Casa - Webhook Proxy for HA MCP](https://github.com/homeassistant-ai/ha-mcp) by itself, so claude.ai reaches it over your existing Home Assistant Cloud address, with sign-in through your Home Assistant account. No domain, no port forwarding. The only thing you enter is the Agent Key.
 
@@ -35,6 +38,7 @@ Requirements: Home Assistant OS (or Supervised) on amd64 or aarch64.
 
 - [agentgateway](https://agentgateway.dev) 1.7.0 serves one MCP endpoint on a random secret path, no port on your network.
 - The MCP client of the HA Vibecode Agent ([`@coolver/home-assistant-mcp`](https://www.npmjs.com/package/@coolver/home-assistant-mcp)) runs inside as a stdio target; further servers from the option `servers` are added next to it. If one is offline, the others keep working.
+- A small service renders the gateway's authorization rules from the grants; the end of a grant is part of the rule. It serves the page "MCP Freigaben" through Ingress and is the SSH certificate authority for the tools `ssh_hosts` and `ssh_exec`.
 - At start, a small script uses the add-on API of the HA Vibecode Agent to add, install, configure and start the Webhook Proxy, then prints the address for claude.ai. The add-on itself has no Supervisor access and runs under its own AppArmor profile (security rating 8).
 - Images for amd64 and aarch64 are built and smoke-tested by GitHub Actions (AppArmor profile enforced) and published to GHCR.
 

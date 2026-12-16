@@ -45,6 +45,55 @@ either way.
 Nabu Casa remote control must be on (Settings > Home Assistant Cloud). If it is
 off, the log says so.
 
+## Grants (page "MCP Freigaben")
+
+By default Claude may only read. The add-on adds the page **MCP Freigaben** to
+the Home Assistant sidebar (admins only). There you open, for 30 min, 2 h or
+8 h:
+
+- **writing** for one of your `servers` (Home Assistant itself stays open),
+- **Add-ons (Home Assistant)**: the agent tools that set options of, stop,
+  restart, uninstall or update an add-on, so Claude cannot rewrite or stop this
+  gateway on its own,
+- **Root-SSH** on a Proxmox host (see below).
+
+When the time is up, it is back to reading by itself. The end time is part of
+the gateway rule, so the gateway blocks on time even if the page hangs. A
+refused call answers `unknown resource`; Claude keeps seeing all tools, so a
+grant works without a new chat. Claude cannot open the page: only the
+Supervisor's Ingress proxy reaches it.
+
+Which tool only reads is guessed from the server's `readOnlyHint` and from the
+name (`get_`, `list_` …); anything unknown counts as writing. Under **Tools**
+you set each tool by hand to reading, writing or blocked. A server you trust
+completely can be set to **immer frei** (always open). Grants and these
+settings live in the add-on's storage, not in its options. The page also keeps
+a log of every grant.
+
+### Root-SSH on Proxmox
+
+The add-on is its own SSH certificate authority. For each grant it creates a
+new key and a certificate that is valid exactly until the grant ends, for root
+on that one host. When the grant ends, both are deleted. Claude gets the tools
+`ssh_hosts` and `ssh_exec` (single commands, commands in containers through
+`pct exec <id> -- …`, no interactive sessions, output cut at 60 kB).
+
+1. Under **Root-SSH auf Proxmox**, add the host (name, IP, port).
+2. Open the host's entry and copy the command shown there. Paste it once in
+   the Proxmox web UI under the host's **>_ Shell** and press Enter. It ends
+   with `OK`. It makes sshd trust the add-on's certificate authority for root,
+   with the principal `mcp-<name>`.
+3. Grant **Root-SSH <name>** when Claude needs it.
+
+The certificate authority stays out of Home Assistant backups. After restoring
+a backup the add-on creates a new one: paste the command from the page again.
+
+Limits: while root is granted, Claude can change anything on the host, also
+things that outlast the grant (such as an own key in `authorized_keys`).
+Whoever can change Home Assistant's configuration can run code in Home
+Assistant and so get around the page; the grants protect against mistakes and
+tools, not against someone who wants to get around them.
+
 ## Options
 
 | Option | Needed | Meaning |
@@ -94,7 +143,10 @@ keep working. Claude can add servers itself, see
   writes only to `/data`, `/tmp` and `/root` (npm cache for `npx`). CI runs the
   smoke test with the profile enforced.
 - No mapped port by default, so Home Assistant shows the highest rating an
-  unsigned add-on can get (8).
+  unsigned add-on can get (8). The page "MCP Freigaben" is served only through
+  Ingress (Home Assistant login, admins only).
+- The SSH certificate authority and the keys of running grants are left out of
+  backups (`backup_exclude`).
 - agentgateway's admin, stats and readiness ports listen on localhost only.
 
 ## Troubleshooting
@@ -109,6 +161,9 @@ keep working. Claude can add servers itself, see
 | `Skipped server …` | fix the entry named in the line (every entry needs a unique `name` and either `url` or `command`) |
 | `upstream '<name>' … invalid peer certificate` | the server has a self-signed certificate: add `insecure: true` to its entry |
 | `upstream '<name>' … code: 401` | token of that server wrong or missing |
+| Claude gets `unknown resource` | the tool needs a grant: open it on the page "MCP Freigaben" |
+| `ssh_exec`: `SSH refused` | paste the command from the page on that host once more |
+| `ssh_exec`: `Host key … changed` | only after a reinstall of the host: "Host-Schlüssel vergessen" on the page |
 | Sign-in in claude.ai fails | use an account that may sign in remotely; delete and add the connector again (claude.ai keeps the sign-in mode per connector) |
 | Webhook Proxy cannot reach the gateway | set the port in this add-on's Network tab to 3000 and use `http://<Home Assistant IP>:3000/private_…` (same path) as `mcp_server_url` |
 

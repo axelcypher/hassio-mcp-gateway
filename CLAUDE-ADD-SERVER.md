@@ -1,6 +1,6 @@
 # Auftrag für Claude: einen weiteren MCP-Server an das MCP Gateway anbinden
 
-> Gilt für das Home-Assistant-Add-on „MCP Gateway“ ab 1.2.0 (`https://github.com/axelcypher/hassio-mcp-gateway`).
+> Gilt für das Home-Assistant-Add-on „MCP Gateway“ ab 1.3.0 (`https://github.com/axelcypher/hassio-mcp-gateway`).
 > **An dich, Claude:** Der Nutzer hat dir diese Datei angehängt. Lies sie ganz, sie ist fertig recherchiert. Antworte kurz, ein Schritt pro Nachricht. Recherchiere höchstens die Adresse oder den npm-Paketnamen des gewünschten Servers, wenn der Nutzer sie nicht kennt.
 
 ## Was geht
@@ -22,15 +22,15 @@ Rufe `homeassistant_ha_addon_info` und `homeassistant_ha_get_addon_options` nie 
 Die Werkzeuge kommen vom Gateway selbst und heißen `homeassistant_…`.
 
 1. Adresse und Token beim Nutzer erfragen. Läuft der Server als Add-on mit Port, geht `http(s)://<IP von Home Assistant>:<Port>/…`. Ein vorhandener Zugang wird nicht umgebaut, der Eintrag kommt nur dazu.
-2. `homeassistant_ha_list_installed_addons`: Eintrag „MCP Gateway“, Slug normalerweise `69f80de3_mcp_gateway`.
+2. Den Nutzer bitten, in der Seitenleiste von Home Assistant „MCP Freigaben“ zu öffnen und bei „Add-ons (Home Assistant)“ auf „30 min“ zu klicken. Ohne diese Freigabe antworten die Schritte 5 und 6 mit `unknown resource`. `homeassistant_ha_list_installed_addons`: Eintrag „MCP Gateway“, Slug normalerweise `69f80de3_mcp_gateway`.
 3. `homeassistant_ha_get_addon_options` mit diesem Slug.
 4. An die Liste `servers` einen Eintrag anhängen, alles andere unverändert lassen:
    - HTTP: `{"name": "<name>", "url": "<adresse>", "token": "<schlüssel>"}`. `token` weglassen, wenn keiner nötig ist. `"insecure": true` nur bei `https://` mit eigenem Zertifikat.
    - npm: `{"name": "<name>", "command": "npx -y <paket> <argumente>", "env": "SCHLUESSEL=WERT;SCHLUESSEL2=WERT2"}`. `env` weglassen, wenn nicht nötig.
-   - `name`: Kleinbuchstaben, Ziffern, Bindestriche, eindeutig, nicht `homeassistant`. Wird zum Präfix der Werkzeuge (`<name>_…`).
+   - `name`: Kleinbuchstaben, Ziffern, Bindestriche, eindeutig, nicht `homeassistant` und nicht `ssh`. Wird zum Präfix der Werkzeuge (`<name>_…`).
 5. `homeassistant_ha_set_addon_options` mit dem Slug und den **vollständigen** Optionen. Das Werkzeug ersetzt alle Optionen. Fehlt `ha_agent_key`, startet das Gateway nicht mehr.
 6. Dem Nutzer sagen: „Der Neustart des Gateways trennt diese Verbindung. Danach bitte einen neuen Chat beginnen.“ Nach seinem Ja `homeassistant_ha_restart_addon` mit dem Slug. Ein Fehler oder Timeout bei diesem Aufruf ist normal, der Neustart läuft trotzdem.
-7. Im neuen Chat sind die Werkzeuge `<name>_…` da. Erst dann einen bisherigen Connector für denselben Server abschalten. Wenn nicht: `homeassistant_ha_addon_logs` (Slug, `lines: 40`):
+7. Im neuen Chat sind die Werkzeuge `<name>_…` da. Sie dürfen zunächst nur lesen. Schreiben gibt der Nutzer auf der Seite „MCP Freigaben“ frei, zeitweise oder mit „immer frei“ dauerhaft. Einzelne Werkzeuge stellt er dort unter „Tools“ von Hand auf lesen, schreiben oder gesperrt. Erst dann einen bisherigen Connector für denselben Server abschalten. Wenn nicht: `homeassistant_ha_addon_logs` (Slug, `lines: 40`):
 
 | Zeile im Protokoll | Bedeutung |
 | --- | --- |
