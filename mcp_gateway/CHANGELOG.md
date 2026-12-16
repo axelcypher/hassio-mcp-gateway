@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0] - 2026-12-16
+
+- Freigaben: Claude darf standardmäßig nur lesen. Neue Seite „MCP Freigaben“ in der Seitenleiste (Ingress, nur Admins): Schreiben je Server, die Add-on-Werkzeuge von Home Assistant (Optionen setzen, stoppen, neu starten, deinstallieren, aktualisieren) und Root-SSH je Host für 30 min, 2 h oder 8 h, danach automatisch wieder nur lesen. Die Endzeit steht in der Regel des Gateways. Server lassen sich auf „immer frei“ stellen, einzelne Tools von Hand auf lesen, schreiben oder gesperrt. Protokoll jeder Freigabe auf der Seite.
+- **Achtung beim Update:** Weitere Server aus `servers` dürfen danach nur noch lesen, bis sie freigegeben oder auf „immer frei“ gestellt sind. Ein neuer Server braucht vorher die Freigabe „Add-ons (Home Assistant)“.
+- Root-SSH auf Proxmox: Das Add-on ist eine SSH-Zertifizierungsstelle; je Freigabe ein neuer Schlüssel mit Zertifikat bis zum Ende der Freigabe (Principal `mcp-<host>`), danach gelöscht. Neue Werkzeuge `ssh_hosts` und `ssh_exec`; der Einrichtungsbefehl für den Host steht auf der Seite. Der Name `ssh` ist für Einträge in `servers` vergeben.
+- Zertifizierungsstelle und laufende Schlüssel nicht in Backups (`backup_exclude`).
+- Smoke-Test: Freigaben, Sperren, Einordnung von Hand und Root-SSH gegen einen sshd mit dem Einrichtungsbefehl der Seite.
+
 ## [1.2.1] - 2026-12-03
 
 - Fertiges Multi-Arch-Image `ghcr.io/axelcypher/hassio-mcp-gateway` (amd64, aarch64) statt Build auf dem Home-Assistant-Host; Updates laden nur noch das Image.

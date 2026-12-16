@@ -34,7 +34,7 @@ fi
 
 # Additional MCP servers from the option "servers": keep the valid ones, report the rest.
 SERVERS="$(jq -c '
-  reduce (.servers // [])[] as $s ({ok: [], skipped: [], seen: ["homeassistant"]};
+  reduce (.servers // [])[] as $s ({ok: [], skipped: [], seen: ["homeassistant", "ssh"]};
     ($s.name // "") as $n
     | (($s.url // "") != "") as $u
     | (($s.command // "") | test("\\S")) as $c
@@ -45,7 +45,9 @@ SERVERS="$(jq -c '
       else .ok += [$s] | .seen += [$n] end)' "$OPTIONS")"
 echo "$SERVERS" | jq -r '.skipped[]' | while IFS= read -r line; do say "Skipped server $line"; done
 
-# JSON is valid YAML, so agentgateway reads this file as its usual config.
+# Base config without rules. switch.mjs adds the rules of the grants and writes $CONFIG
+# (JSON is valid YAML, so agentgateway reads it as its usual config and reloads it on every change).
+BASE="$DATA/base.json"
 CONFIG="$DATA/agentgateway.yaml"
 echo "$SERVERS" | jq \
   --arg secret "$SECRET_PATH" --rawfile session "$KEY_FILE" --arg agent_url "$HA_AGENT_URL" --arg agent_key "$HA_AGENT_KEY" '
@@ -75,16 +77,18 @@ echo "$SERVERS" | jq \
         prefixMode: "always",
         failureMode: "failOpen",
         targets: ([{name: "homeassistant", stdio: {cmd: "home-assistant-mcp",
-                    env: {HA_AGENT_URL: $agent_url, HA_AGENT_KEY: $agent_key}}}]
+                    env: {HA_AGENT_URL: $agent_url, HA_AGENT_KEY: $agent_key}}},
+                  {name: "ssh", stdio: {cmd: "node", args: ["/ssh-mcp.mjs"]}}]
                   + (.ok | map(target)))
       }}]
     }]}]}]
-  }' > "$CONFIG"
+  }' > "$BASE"
+node /switch.mjs render
 
 node /check-agent.mjs "$HA_AGENT_URL" "$HA_AGENT_KEY" || true
 
 INTERNAL_URL="http://$(cat /proc/sys/kernel/hostname):3000${SECRET_PATH}"
-say "Targets: $(echo "$SERVERS" | jq -r '["homeassistant"] + (.ok | map(.name)) | join(", ")')"
+say "Targets: $(echo "$SERVERS" | jq -r '["homeassistant", "ssh"] + (.ok | map(.name)) | join(", ")')"
 say "------------------------------------------------------------"
 say "mcp_server_url for the Webhook Proxy:"
 say "${INTERNAL_URL}"
@@ -95,4 +99,6 @@ if [ "$SETUP_PROXY" = "true" ]; then
   HA_AGENT_URL="$HA_AGENT_URL" HA_AGENT_KEY="$HA_AGENT_KEY" node /setup-proxy.mjs "$INTERNAL_URL" &
 fi
 unset SUPERVISOR_TOKEN HASSIO_TOKEN 2>/dev/null || true
+# grants: page "MCP Freigaben" (Ingress), tool catalog, expiry, SSH certificates
+node /switch.mjs serve &
 exec agentgateway -f "$CONFIG"

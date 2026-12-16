@@ -18,7 +18,7 @@ LABEL io.hass.type="addon" \
       org.opencontainers.image.licenses="MIT"
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends jq ca-certificates \
+    && apt-get install -y --no-install-recommends jq ca-certificates openssh-client \
     && rm -rf /var/lib/apt/lists/* \
     && npm install --global --omit=dev --no-audit --no-fund \
         "@coolver/home-assistant-mcp@${HA_MCP_VERSION}" \
@@ -28,7 +28,7 @@ COPY --from=agentgateway /app/agentgateway /usr/local/bin/agentgateway
 # fails the build if the binary does not run on this base image
 RUN agentgateway --version
 
-COPY check-agent.mjs setup-proxy.mjs /
+COPY check-agent.mjs setup-proxy.mjs switch.mjs ssh-mcp.mjs /
 COPY run.sh /run.sh
 RUN sed -i 's/\r$//' /run.sh && chmod a+x /run.sh
 
