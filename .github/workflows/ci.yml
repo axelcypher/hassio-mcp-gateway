@@ -29,6 +29,6 @@ jobs:
       # Öffentlich: GitHub-hosted. Privat: RUNNER_PROFIL homelab = Docker-Runner, sonst Schalter CI_RUNNER (helen).
       runs-on: ${{ github.event.repository.private && (vars.RUNNER_PROFIL == 'homelab' && '["self-hosted","homelab"]' || vars.CI_RUNNER == 'helen' && '"helen-linux"' || '"ubuntu-latest"') || '"ubuntu-latest"' }}
       addon-dir: mcp_gateway
-      # Smoke-Test wie bisher: Image bauen, MCP-Endpunkt mit Fake-Agent und Fake-MCP-Server prüfen (AppArmor aktiv).
-      check-command: docker build -t mcp-gateway-smoke mcp_gateway && .github/smoke-test.sh mcp-gateway-smoke
+      # Erst die Tests ohne Docker, dann der Smoke-Test: Image bauen, MCP-Endpunkt mit Fake-Agent und Fake-MCP-Server prüfen (AppArmor aktiv).
+      check-command: node --test tests/*.test.mjs && docker build -t mcp-gateway-smoke mcp_gateway && .github/smoke-test.sh mcp-gateway-smoke
     secrets: inherit
