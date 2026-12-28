@@ -130,6 +130,14 @@ describe("the guess whether a tool reads", () => {
     }
   });
 
+  test("a word that writes or the server's destructiveHint wins over a name that looks like reading", () => {
+    for (const name of ["delete_history", "update_config", "restore_config", "clear_logs", "set_static_ip", "docs_delete", "find_and_replace", "test_fire_webhook"]) {
+      assert.equal(guess(name), "schreiben", name);
+    }
+    assert.equal(guess("get_and_forget", { destructive: true }), "schreiben");
+    assert.equal(guess("get_settings", { destructive: false }), "lesen");
+  });
+
   test("everything else counts as writing", () => {
     for (const name of ["write_note", "delete_note", "create", "move_file", "run_query", "listen", "getaway", "forget_note", "set_info_text", "", "GET_NOTE"]) {
       assert.equal(guess(name), "schreiben", name);

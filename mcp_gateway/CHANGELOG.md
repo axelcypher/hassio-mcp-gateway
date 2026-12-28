@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.3.1]
+
+- Werkzeuge ohne `readOnlyHint` gelten als schreibend, wenn der Server sie als zerstörend markiert oder ein Schreibverb im Namen steht (`delete_history`, `update_config`, `find_and_replace`). Bisher zählte nur, ob der Name nach Lesen aussieht. Einzelne Lesewerkzeuge wie `get_update_status` stellt man bei Bedarf auf der Seite auf „lesen“.
+
 ## [1.3.0] - 2026-12-16
 
 - Freigaben: Claude darf standardmäßig nur lesen. Neue Seite „MCP Freigaben“ in der Seitenleiste (Ingress, nur Admins): Schreiben je Server, die Add-on-Werkzeuge von Home Assistant (Optionen setzen, stoppen, neu starten, deinstallieren, aktualisieren) und Root-SSH je Host für 30 min, 2 h oder 8 h, danach automatisch wieder nur lesen. Die Endzeit steht in der Regel des Gateways. Server lassen sich auf „immer frei“ stellen, einzelne Tools von Hand auf lesen, schreiben oder gesperrt. Protokoll jeder Freigabe auf der Seite.

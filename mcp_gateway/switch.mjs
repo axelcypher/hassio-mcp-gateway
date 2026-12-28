@@ -28,6 +28,7 @@ const ADDON_TOOLS = ["ha_set_addon_options", "ha_stop_addon", "ha_restart_addon"
 const FIXED = ["homeassistant", "ssh"];
 // only the Supervisor's Ingress proxy may call the page; the smoke test sets another address
 const ALLOWED = new Set(["172.30.32.2", ...(process.env.MCP_SWITCH_ALLOW || "").split(",").filter(Boolean)]);
+const WRITE_WORDS = /(^|[_-])(add|apply|clear|create|delete|disable|edit|enable|exec|execute|fire|import|insert|install|kill|modify|move|patch|purge|put|remove|rename|replace|reset|restart|restore|run|send|set|start|stop|trigger|uninstall|update|upload|upsert|write)([_-]|$)/;
 const READ_PATTERNS = [
   /^(get|list|find|search|read|show|describe|query|check|test|compare|discover|count|lookup|whoami|docs|preview|analyze)(_|$)/,
   /_(get|list|info|status|stats|statistics|summary|health|log|logs|top|history|index|details|usage|version|config|settings|time|ip|ip_addresses)$/,
@@ -78,6 +79,8 @@ function servers(config = base()) {
 export function autoClass(tool) {
   if (tool.ro === true) return ["lesen", "Markierung readOnlyHint"];
   if (tool.ro === false) return ["schreiben", "Markierung readOnlyHint"];
+  if (tool.destructive) return ["schreiben", "Markierung destructiveHint"];
+  if (WRITE_WORDS.test(tool.name)) return ["schreiben", "Name"];
   if (READ_PATTERNS.some((r) => r.test(tool.name))) return ["lesen", "Name"];
   return ["schreiben", "unbekannt, gilt als schreiben"];
 }

@@ -64,7 +64,8 @@ grant works without a new chat. Claude cannot open the page: only the
 Supervisor's Ingress proxy reaches it.
 
 Which tool only reads is guessed from the server's `readOnlyHint` and from the
-name (`get_`, `list_` …); anything unknown counts as writing. Under **Tools**
+name (`get_`, `list_` …); a word like `delete` or `update` in the name, a
+`destructiveHint` and anything unknown count as writing. Under **Tools**
 you set each tool by hand to reading, writing or blocked. A server you trust
 completely can be set to **immer frei** (always open). Grants and these
 settings live in the add-on's storage, not in its options. The page also keeps
