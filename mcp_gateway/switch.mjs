@@ -23,8 +23,10 @@ const CATALOG_PORT = 3001;
 const PAGE_PORT = 8099;
 const DURATIONS = [30, 120, 480];
 const DEFAULT_DURATION = 120;
-// add-on tools of the HA Vibecode Agent: with them Claude could rewrite or stop this gateway
-const ADDON_TOOLS = ["ha_set_addon_options", "ha_stop_addon", "ha_restart_addon", "ha_uninstall_addon", "ha_update_addon"];
+// add-on tools of the HA Vibecode Agent: with them Claude could rewrite or stop this gateway, install any other
+// add-on or read the passwords in the options of an add-on
+const ADDON_TOOLS = ["ha_set_addon_options", "ha_stop_addon", "ha_restart_addon", "ha_uninstall_addon", "ha_update_addon",
+  "ha_install_addon", "ha_start_addon", "ha_add_repository", "ha_get_addon_options", "ha_addon_info"];
 const FIXED = ["homeassistant", "ssh"];
 // only the Supervisor's Ingress proxy may call the page; the smoke test sets another address
 const ALLOWED = new Set(["172.30.32.2", ...(process.env.MCP_SWITCH_ALLOW || "").split(",").filter(Boolean)]);
@@ -267,7 +269,7 @@ function page() {
   const caPub = ensureCa();
   const now = new Date();
   const state = (u, base = "nur lesen") => (live(u, now) ? `<b class="on">schreiben bis ${fmt(u)}</b>` : base);
-  let rows = `<tr><td><b>Add-ons (Home Assistant)</b><br><small>Optionen setzen, stoppen, neu starten, deinstallieren, aktualisieren</small></td><td>${state(s.grants.addons, "gesperrt")}</td><td>${grantCell("addons", "addons", s.grants.addons)}</td></tr>`;
+  let rows = `<tr><td><b>Add-ons (Home Assistant)</b><br><small>Optionen lesen und setzen, installieren, starten, stoppen, neu starten, deinstallieren, aktualisieren, Repository hinzufügen</small></td><td>${state(s.grants.addons, "gesperrt")}</td><td>${grantCell("addons", "addons", s.grants.addons)}</td></tr>`;
   for (const n of names) {
     const free = s.modes[n] === "frei";
     const toggle = `<form method="post" action="mode"><input type="hidden" name="name" value="${esc(n)}"><button name="mode" value="${free ? "lesen" : "frei"}">${free ? "auf lesen stellen" : "immer frei"}</button></form>`;

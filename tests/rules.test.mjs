@@ -7,7 +7,8 @@ import { allowed, bug } from "./helpers.mjs";
 const NOW = new Date("2026-03-29T00:45:00Z");
 const END = "2026-03-29T01:15:00Z"; // in between, Europe changes to summer time
 const EARLIER = "2026-03-29T00:44:59Z";
-const ADDON_TOOLS = ["ha_set_addon_options", "ha_stop_addon", "ha_restart_addon", "ha_uninstall_addon", "ha_update_addon"];
+const ADDON_TOOLS = ["ha_set_addon_options", "ha_stop_addon", "ha_restart_addon", "ha_uninstall_addon", "ha_update_addon",
+  "ha_install_addon", "ha_start_addon", "ha_add_repository", "ha_get_addon_options", "ha_addon_info"];
 const TOOLS = {
   notes: [{ name: "list_notes" }, { name: "write_note" }, { name: "delete_note" }, { name: "frobnicate" }],
   music: [{ name: "get_song" }, { name: "play" }],

@@ -22,7 +22,7 @@ Rufe `homeassistant_ha_addon_info` und `homeassistant_ha_get_addon_options` nie 
 Die Werkzeuge kommen vom Gateway selbst und heißen `homeassistant_…`.
 
 1. Adresse und Token beim Nutzer erfragen. Läuft der Server als Add-on mit Port, geht `http(s)://<IP von Home Assistant>:<Port>/…`. Ein vorhandener Zugang wird nicht umgebaut, der Eintrag kommt nur dazu.
-2. Den Nutzer bitten, in der Seitenleiste von Home Assistant „MCP Freigaben“ zu öffnen und bei „Add-ons (Home Assistant)“ auf „30 min“ zu klicken. Ohne diese Freigabe antworten die Schritte 5 und 6 mit `unknown resource`. `homeassistant_ha_list_installed_addons`: Eintrag „MCP Gateway“, Slug normalerweise `69f80de3_mcp_gateway`.
+2. Den Nutzer bitten, in der Seitenleiste von Home Assistant „MCP Freigaben“ zu öffnen und bei „Add-ons (Home Assistant)“ auf „30 min“ zu klicken. Ohne diese Freigabe antworten die Schritte 3, 5 und 6 mit `unknown resource`. `homeassistant_ha_list_installed_addons`: Eintrag „MCP Gateway“, Slug normalerweise `69f80de3_mcp_gateway`.
 3. `homeassistant_ha_get_addon_options` mit diesem Slug.
 4. An die Liste `servers` einen Eintrag anhängen, alles andere unverändert lassen:
    - HTTP: `{"name": "<name>", "url": "<adresse>", "token": "<schlüssel>"}`. `token` weglassen, wenn keiner nötig ist. `"insecure": true` nur bei `https://` mit eigenem Zertifikat.

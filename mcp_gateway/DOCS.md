@@ -52,9 +52,10 @@ the Home Assistant sidebar (admins only). There you open, for 30 min, 2 h or
 8 h:
 
 - **writing** for one of your `servers` (Home Assistant itself stays open),
-- **Add-ons (Home Assistant)**: the agent tools that set options of, stop,
-  restart, uninstall or update an add-on, so Claude cannot rewrite or stop this
-  gateway on its own,
+- **Add-ons (Home Assistant)**: the agent tools that read or set options of,
+  install, start, stop, restart, uninstall or update an add-on or add a
+  repository, so Claude cannot rewrite or stop this gateway on its own and does
+  not see the passwords in the options of other add-ons,
 - **Root-SSH** on a Proxmox host (see below).
 
 When the time is up, it is back to reading by itself. The end time is part of
@@ -92,7 +93,8 @@ a backup the add-on creates a new one: paste the command from the page again.
 Limits: while root is granted, Claude can change anything on the host, also
 things that outlast the grant (such as an own key in `authorized_keys`).
 Whoever can change Home Assistant's configuration can run code in Home
-Assistant and so get around the page; the grants protect against mistakes and
+Assistant and so get around the page, and `ha_call_service` stays
+open and can stop an add-on too. The grants protect against mistakes and
 tools, not against someone who wants to get around them.
 
 ## Options
