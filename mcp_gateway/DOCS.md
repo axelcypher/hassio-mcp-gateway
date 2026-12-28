@@ -47,11 +47,13 @@ off, the log says so.
 
 ## Grants (page "MCP Freigaben")
 
-By default Claude may only read. The add-on adds the page **MCP Freigaben** to
+By default Claude may only read from your `servers`. Home Assistant itself
+(devices, automations, files, restart) is always open for changes, only its
+add-on tools are locked. The add-on adds the page **MCP Freigaben** to
 the Home Assistant sidebar (admins only). There you open, for 30 min, 2 h or
 8 h:
 
-- **writing** for one of your `servers` (Home Assistant itself stays open),
+- **writing** for one of your `servers`,
 - **Add-ons (Home Assistant)**: the agent tools that read or set options of,
   install, start, stop, restart, uninstall or update an add-on or add a
   repository, so Claude cannot rewrite or stop this gateway on its own and does

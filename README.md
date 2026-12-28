@@ -8,7 +8,7 @@ A Home Assistant add-on that gives Claude one MCP endpoint for
 - **any other MCP servers** you add, for example Obsidian. Claude can add them for you.
 - **root on a Proxmox host**, for single commands, also inside containers (`pct exec`).
 
-By default Claude may only read. On the page **MCP Freigaben** in the Home Assistant sidebar you open writing, the add-on tools or root SSH for 30 min, 2 h or 8 h; then it is back to reading by itself. Root SSH uses a certificate that the add-on issues for exactly that time.
+By default Claude may only read from the servers you add. Home Assistant itself (devices, automations, files, restart) is always open for changes, except for the add-on tools. On the page **MCP Freigaben** in the Home Assistant sidebar you open writing, the add-on tools or root SSH for 30 min, 2 h or 8 h; then it is back to reading by itself. Root SSH uses a certificate that the add-on issues for exactly that time.
 
 The add-on sets up the [Nabu Casa - Webhook Proxy for HA MCP](https://github.com/homeassistant-ai/ha-mcp) by itself, so claude.ai reaches it over your existing Home Assistant Cloud address, with sign-in through your Home Assistant account. No domain, no port forwarding. The only thing you enter is the Agent Key.
 

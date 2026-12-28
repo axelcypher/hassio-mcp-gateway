@@ -1,4 +1,4 @@
-// Grants for the MCP Gateway: by default Claude may only read. Write tools of a server, the add-on tools of
+// Grants for the MCP Gateway: by default Claude may only read, except in Home Assistant itself. Write tools of a server, the add-on tools of
 // Home Assistant and root SSH on a Proxmox host are opened for 30 min, 2 h or 8 h on the page "MCP Freigaben"
 // (Ingress, Home Assistant login). Claude cannot reach that page.
 //
@@ -317,7 +317,7 @@ form{display:inline}button{margin:2px;padding:4px 10px;border-radius:6px;border:
 .on{color:#d32f2f}.warn{color:#d32f2f}details{background:#fff;padding:6px 10px;margin:6px 0;border-radius:6px}pre{white-space:pre-wrap;word-break:break-all;background:#eee;padding:8px}
 small{opacity:.75}h2{margin-top:28px}</style></head><body>
 <h1>MCP Freigaben</h1>
-<p>Claude darf standardmäßig nur lesen. Hier gibst du Schreiben, die Add-on-Werkzeuge oder Root-SSH für eine feste Zeit frei. Danach gilt automatisch wieder nur lesen. Claude kann diese Seite nicht öffnen.</p>
+<p>Claude darf bei deinen Servern standardmäßig nur lesen. <b>Home Assistant selbst (Geräte, Automationen, Dateien, Neustart) kann Claude immer ändern</b>, gesperrt sind dort nur die Add-on-Werkzeuge. Hier gibst du Schreiben, die Add-on-Werkzeuge oder Root-SSH für eine feste Zeit frei. Danach gilt automatisch wieder nur lesen. Claude kann diese Seite nicht öffnen.</p>
 <table>${rows}</table>
 <h2>Tools: lesen oder schreiben</h2>
 <p><small>„lesen“ geht immer, „schreiben“ nur während einer Freigabe oder bei „immer frei“, „gesperrt“ nie. Stand der Liste: ${cat.at ? fmt(cat.at) : "noch nicht gelesen"}.</small>
