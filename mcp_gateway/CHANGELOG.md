@@ -3,6 +3,7 @@
 ## [1.3.1]
 
 - Werkzeuge ohne `readOnlyHint` gelten als schreibend, wenn der Server sie als zerstörend markiert oder ein Schreibverb im Namen steht (`delete_history`, `update_config`, `find_and_replace`). Bisher zählte nur, ob der Name nach Lesen aussieht. Einzelne Lesewerkzeuge wie `get_update_status` stellt man bei Bedarf auf der Seite auf „lesen“.
+- „Gesperrt“ gilt auch bei Servern, die auf „immer frei“ stehen; ihre Werkzeugliste bleibt auf der Seite sichtbar.
 
 ## [1.3.0] - 2026-12-16
 

@@ -98,18 +98,18 @@ export function rules(state, catalog, names, now = new Date()) {
   const sshEnds = Object.values(state.ssh).filter((u) => live(u, now)).sort().pop();
   if (sshEnds) r.push({ allow: `mcp.tool.target == "ssh" && mcp.tool.name == "exec" && ${ends(sshEnds)}` });
   for (const name of names) {
-    if (state.modes[name] === "frei") {
-      r.push({ allow: `mcp.tool.target == ${q(name)}` });
-      continue;
-    }
     const overrides = state.classes[name] || {};
     const cls = new Map((catalog.tools[name] || []).map((t) => [t.name, autoClass(t)[0]]));
     for (const [tool, c] of Object.entries(overrides)) cls.set(tool, c);
     const read = [...cls].filter(([, c]) => c === "lesen").map(([t]) => t).sort();
     const blocked = [...cls].filter(([, c]) => c === "gesperrt").map(([t]) => t).sort();
+    const not = blocked.length ? ` && !(mcp.tool.name in ${q(blocked)})` : "";
+    if (state.modes[name] === "frei") {
+      r.push({ allow: `mcp.tool.target == ${q(name)}${not}` });
+      continue;
+    }
     if (read.length) r.push({ allow: `mcp.tool.target == ${q(name)} && mcp.tool.name in ${q(read)}` });
     if (live(state.grants[name], now)) {
-      const not = blocked.length ? ` && !(mcp.tool.name in ${q(blocked)})` : "";
       r.push({ allow: `mcp.tool.target == ${q(name)}${not} && ${ends(state.grants[name])}` });
     }
   }
@@ -278,7 +278,6 @@ function page() {
   }
   let tools = "";
   for (const n of names) {
-    if (s.modes[n] === "frei") continue;
     const list = cat.tools[n] || [];
     const ov = s.classes[n] || {};
     const counts = { lesen: 0, schreiben: 0, gesperrt: 0 };
@@ -315,7 +314,7 @@ small{opacity:.75}h2{margin-top:28px}</style></head><body>
 <p>Claude darf standardmäßig nur lesen. Hier gibst du Schreiben, die Add-on-Werkzeuge oder Root-SSH für eine feste Zeit frei. Danach gilt automatisch wieder nur lesen. Claude kann diese Seite nicht öffnen.</p>
 <table>${rows}</table>
 <h2>Tools: lesen oder schreiben</h2>
-<p><small>„lesen“ geht immer, „schreiben“ nur während einer Freigabe, „gesperrt“ nie. Stand der Liste: ${cat.at ? fmt(cat.at) : "noch nicht gelesen"}.</small>
+<p><small>„lesen“ geht immer, „schreiben“ nur während einer Freigabe oder bei „immer frei“, „gesperrt“ nie. Stand der Liste: ${cat.at ? fmt(cat.at) : "noch nicht gelesen"}.</small>
 <form method="post" action="catalog"><button>Liste neu lesen</button></form></p>${tools || "<p>Keine weiteren Server eingetragen.</p>"}
 <h2>Root-SSH auf Proxmox</h2>
 <p><small>Während einer Freigabe bekommt Claude ein Zertifikat für root auf diesem Host, das genau bis zum Ende gilt. Befehle in Containern laufen dann über <code>pct exec</code>. Ohne Freigabe gibt es kein gültiges Zertifikat.</small></p>

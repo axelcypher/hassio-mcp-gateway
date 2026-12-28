@@ -109,6 +109,12 @@ describe("settings made by hand", () => {
     assert.ok(!gateway({ ...state, grants: { notes: END } }, { tools: {} })("notes:wipe"));
   });
 
+  test("a blocked tool stays blocked on a server that is always open", () => {
+    const may = gateway({ classes, modes: { notes: "frei" } });
+    assert.ok(!may("notes:delete_note") && !may("notes:list_notes"));
+    assert.ok(may("notes:write_note") && may("notes:frobnicate"));
+  });
+
   test("„immer frei“ opens one server for good", () => {
     const may = gateway({ modes: { notes: "frei" } });
     assert.ok(may("notes:delete_note") && may("notes:delete_note", "2036-01-01T00:00:00Z"));
