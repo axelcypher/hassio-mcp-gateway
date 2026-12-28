@@ -134,7 +134,8 @@ servers:
 A server that runs as an add-on is reached by its hostname (shown on its Info
 page) and the port inside its container, or by the Home Assistant IP and the
 port it maps on the host. A server that is offline is skipped, the other tools
-keep working. Claude can add servers itself, see
+keep working. The page keeps its last known tools, so it can be read again as
+soon as it is back. Claude can add servers itself, see
 [CLAUDE-ADD-SERVER.md](https://github.com/axelcypher/hassio-mcp-gateway/blob/main/CLAUDE-ADD-SERVER.md).
 
 ## Security

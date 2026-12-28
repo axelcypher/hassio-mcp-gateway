@@ -180,10 +180,14 @@ async function refreshCatalog() {
     cursor = result.nextCursor;
   } while (cursor);
   fetch(url, { method: "DELETE", headers: { "Mcp-Session-Id": sid } }).catch(() => {});
+  // a server that does not answer right now is missing in the list: keep what is known, or its reading tools get locked
+  const known = loadCatalog().tools;
+  const away = names.filter((n) => !tools[n] && known[n]);
+  for (const n of away) tools[n] = known[n];
   for (const list of Object.values(tools)) list.sort((a, b) => a.name.localeCompare(b.name));
   writeAtomic(CATALOG, JSON.stringify({ at: iso(Date.now()), tools }, null, 2));
   const count = Object.values(tools).reduce((n, l) => n + l.length, 0);
-  log(`Grants: tool catalog read (${count} tools of ${Object.keys(tools).length} servers)`);
+  log(`Grants: tool catalog read (${count} tools of ${Object.keys(tools).length} servers${away.length ? `, no answer from ${away.join(", ")}: last known list kept` : ""})`);
   if (render()) log("Grants: gateway rules updated");
 }
 
