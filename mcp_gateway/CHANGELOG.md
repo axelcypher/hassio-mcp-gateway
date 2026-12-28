@@ -6,6 +6,7 @@
 - „Gesperrt“ gilt auch bei Servern, die auf „immer frei“ stehen; ihre Werkzeugliste bleibt auf der Seite sichtbar.
 - Die Freigabe „Add-ons (Home Assistant)“ umfasst jetzt auch das Lesen der Add-on-Optionen (`ha_get_addon_options`, `ha_addon_info`, darin stehen Passwörter und Tokens) sowie `ha_install_addon`, `ha_start_addon` und `ha_add_repository`. Bisher ging das immer.
 - Ein Server, der beim Einlesen der Werkzeugliste kurz weg war (z. B. Obsidian auf einem ausgeschalteten PC), darf danach weiter lesen. Bisher antworteten seine Lesewerkzeuge bis zu eine Stunde mit `unknown resource`.
+- `ssh_exec`: Ein Befehl endet nach seinem Zeitlimit jetzt auch auf dem Host (`timeout`), spätestens mit der Freigabe. Bisher lief er dort als root weiter, obwohl die Antwort „stopped“ sagte.
 
 ## [1.3.0] - 2026-12-16
 

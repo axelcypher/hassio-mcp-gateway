@@ -323,7 +323,7 @@ small{opacity:.75}h2{margin-top:28px}</style></head><body>
 <p><small>„lesen“ geht immer, „schreiben“ nur während einer Freigabe oder bei „immer frei“, „gesperrt“ nie. Stand der Liste: ${cat.at ? fmt(cat.at) : "noch nicht gelesen"}.</small>
 <form method="post" action="catalog"><button>Liste neu lesen</button></form></p>${tools || "<p>Keine weiteren Server eingetragen.</p>"}
 <h2>Root-SSH auf Proxmox</h2>
-<p><small>Während einer Freigabe bekommt Claude ein Zertifikat für root auf diesem Host, das genau bis zum Ende gilt. Befehle in Containern laufen dann über <code>pct exec</code>. Ohne Freigabe gibt es kein gültiges Zertifikat.</small></p>
+<p><small>Während einer Freigabe bekommt Claude ein Zertifikat für root auf diesem Host, das genau bis zum Ende gilt. Befehle in Containern laufen dann über <code>pct exec</code>. Ohne Freigabe gibt es kein gültiges Zertifikat. Ein Befehl, der bei „Beenden“ schon läuft, endet erst mit seinem Zeitlimit (höchstens 10 min).</small></p>
 ${hosts}
 <form method="post" action="host-add"><input name="name" placeholder="Name, z. B. pve" pattern="[a-z0-9][a-z0-9-]*" required size="12"> <input name="address" placeholder="IP-Adresse" required size="16"> <input name="port" value="22" size="4"> <button>Host hinzufügen</button></form>
 <h2>Protokoll</h2><pre>${esc(auditLines) || "noch leer"}</pre>

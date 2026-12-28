@@ -78,7 +78,10 @@ The add-on is its own SSH certificate authority. For each grant it creates a
 new key and a certificate that is valid exactly until the grant ends, for root
 on that one host. When the grant ends, both are deleted. Claude gets the tools
 `ssh_hosts` and `ssh_exec` (single commands, commands in containers through
-`pct exec <id> -- …`, no interactive sessions, output cut at 60 kB).
+`pct exec <id> -- …`, no interactive sessions, output cut at 60 kB). A command
+is ended on the host after its timeout (60 s by default, at most 10 min) and at
+the latest when the grant runs out. One that is running when you press
+**Beenden** goes on until its timeout.
 
 1. Under **Root-SSH auf Proxmox**, add the host (name, IP, port).
 2. Open the host's entry and copy the command shown there. Paste it once in

@@ -11,7 +11,7 @@ const HOSTS = [{ name: "pve", address: "192.0.2.10", port: 22 }, { name: "nas", 
 const FAKE_SSH = `#!/usr/bin/env node
 const args = process.argv.slice(2);
 require("node:fs").writeFileSync(process.env.SSH_ARGS, JSON.stringify(args));
-const p = require("node:child_process").spawn("sh", ["-c", args.at(-1)], { detached: true, stdio: ["ignore", "pipe", "pipe"] });
+const p = require("node:child_process").spawn("sh", ["-c", args.at(-1)], { detached: true, env: { ...process.env, SHELL: "/bin/bash" }, stdio: ["ignore", "pipe", "pipe"] });
 p.stdout.pipe(process.stdout);
 p.stderr.pipe(process.stderr);
 p.on("close", (code) => { process.exitCode = code; });
@@ -103,6 +103,11 @@ describe("a command", () => {
     assert.deepEqual(await ssh.exec("exit 255"), { text: "exit 255\n", isError: true });
   });
 
+  test("runs the command in root's login shell, quotes included", async (t) => {
+    const r = await granted(t).exec(`[[ "it's" == it* ]] && printf '%s\\n' "$0 $((1+1))" 'a "b"'`);
+    assert.deepEqual(r, { text: 'exit 0\n/bin/bash 2\na "b"\n', isError: false });
+  });
+
   test("needs a known host and something to run", async (t) => {
     const ssh = granted(t);
     assert.deepEqual(await ssh.call("exec", { host: "other", command: "id" }), { text: "Unknown host other. Known: pve, nas", isError: true });
@@ -143,8 +148,17 @@ describe("the time limit", () => {
     }
   });
 
+  test("is never longer than the grant", async (t) => {
+    const ssh = connect(t, { grants: { pve: inMinutes(0.05) } });
+    assert.match((await ssh.exec("sleep 9")).text, /stopped after [123] s/);
+  });
+
+  test("an exit code 124 of the command itself is not taken for the limit", async (t) => {
+    assert.deepEqual(await granted(t).exec("exit 124"), { text: "exit 124\n", isError: true });
+  });
+
   // the answer says "stopped"
-  bug("HG-4", "ends the command on the host too", async (t) => {
+  test("ends the command on the host too", async (t) => {
     const ssh = granted(t);
     const [run, count] = [`${ssh.dir}/run`, `${ssh.dir}/count`];
     fs.writeFileSync(run, "");
