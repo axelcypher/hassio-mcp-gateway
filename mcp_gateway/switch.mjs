@@ -1,4 +1,4 @@
-// Grants for the MCP Gateway: by default Claude may only read. Write tools of a server, the add-on tools of
+// Grants for the MCP Gateway: by default Claude may only read, except in Home Assistant itself. Write tools of a server, the add-on tools of
 // Home Assistant and root SSH on a Proxmox host are opened for 30 min, 2 h or 8 h on the page "MCP Freigaben"
 // (Ingress, Home Assistant login). Claude cannot reach that page.
 //
@@ -23,11 +23,14 @@ const CATALOG_PORT = 3001;
 const PAGE_PORT = 8099;
 const DURATIONS = [30, 120, 480];
 const DEFAULT_DURATION = 120;
-// add-on tools of the HA Vibecode Agent: with them Claude could rewrite or stop this gateway
-const ADDON_TOOLS = ["ha_set_addon_options", "ha_stop_addon", "ha_restart_addon", "ha_uninstall_addon", "ha_update_addon"];
+// add-on tools of the HA Vibecode Agent: with them Claude could rewrite or stop this gateway, install any other
+// add-on or read the passwords in the options of an add-on
+const ADDON_TOOLS = ["ha_set_addon_options", "ha_stop_addon", "ha_restart_addon", "ha_uninstall_addon", "ha_update_addon",
+  "ha_install_addon", "ha_start_addon", "ha_add_repository", "ha_get_addon_options", "ha_addon_info"];
 const FIXED = ["homeassistant", "ssh"];
 // only the Supervisor's Ingress proxy may call the page; the smoke test sets another address
 const ALLOWED = new Set(["172.30.32.2", ...(process.env.MCP_SWITCH_ALLOW || "").split(",").filter(Boolean)]);
+const WRITE_WORDS = /(^|[_-])(add|apply|clear|create|delete|disable|edit|enable|exec|execute|fire|import|insert|install|kill|modify|move|patch|purge|put|remove|rename|replace|reset|restart|restore|run|send|set|start|stop|trigger|uninstall|update|upload|upsert|write)([_-]|$)/;
 const READ_PATTERNS = [
   /^(get|list|find|search|read|show|describe|query|check|test|compare|discover|count|lookup|whoami|docs|preview|analyze)(_|$)/,
   /_(get|list|info|status|stats|statistics|summary|health|log|logs|top|history|index|details|usage|version|config|settings|time|ip|ip_addresses)$/,
@@ -78,6 +81,8 @@ function servers(config = base()) {
 export function autoClass(tool) {
   if (tool.ro === true) return ["lesen", "Markierung readOnlyHint"];
   if (tool.ro === false) return ["schreiben", "Markierung readOnlyHint"];
+  if (tool.destructive) return ["schreiben", "Markierung destructiveHint"];
+  if (WRITE_WORDS.test(tool.name)) return ["schreiben", "Name"];
   if (READ_PATTERNS.some((r) => r.test(tool.name))) return ["lesen", "Name"];
   return ["schreiben", "unbekannt, gilt als schreiben"];
 }
@@ -95,18 +100,18 @@ export function rules(state, catalog, names, now = new Date()) {
   const sshEnds = Object.values(state.ssh).filter((u) => live(u, now)).sort().pop();
   if (sshEnds) r.push({ allow: `mcp.tool.target == "ssh" && mcp.tool.name == "exec" && ${ends(sshEnds)}` });
   for (const name of names) {
-    if (state.modes[name] === "frei") {
-      r.push({ allow: `mcp.tool.target == ${q(name)}` });
-      continue;
-    }
     const overrides = state.classes[name] || {};
     const cls = new Map((catalog.tools[name] || []).map((t) => [t.name, autoClass(t)[0]]));
     for (const [tool, c] of Object.entries(overrides)) cls.set(tool, c);
     const read = [...cls].filter(([, c]) => c === "lesen").map(([t]) => t).sort();
     const blocked = [...cls].filter(([, c]) => c === "gesperrt").map(([t]) => t).sort();
+    const not = blocked.length ? ` && !(mcp.tool.name in ${q(blocked)})` : "";
+    if (state.modes[name] === "frei") {
+      r.push({ allow: `mcp.tool.target == ${q(name)}${not}` });
+      continue;
+    }
     if (read.length) r.push({ allow: `mcp.tool.target == ${q(name)} && mcp.tool.name in ${q(read)}` });
     if (live(state.grants[name], now)) {
-      const not = blocked.length ? ` && !(mcp.tool.name in ${q(blocked)})` : "";
       r.push({ allow: `mcp.tool.target == ${q(name)}${not} && ${ends(state.grants[name])}` });
     }
   }
@@ -175,10 +180,14 @@ async function refreshCatalog() {
     cursor = result.nextCursor;
   } while (cursor);
   fetch(url, { method: "DELETE", headers: { "Mcp-Session-Id": sid } }).catch(() => {});
+  // a server that does not answer right now is missing in the list: keep what is known, or its reading tools get locked
+  const known = loadCatalog().tools;
+  const away = names.filter((n) => !tools[n] && known[n]);
+  for (const n of away) tools[n] = known[n];
   for (const list of Object.values(tools)) list.sort((a, b) => a.name.localeCompare(b.name));
   writeAtomic(CATALOG, JSON.stringify({ at: iso(Date.now()), tools }, null, 2));
   const count = Object.values(tools).reduce((n, l) => n + l.length, 0);
-  log(`Grants: tool catalog read (${count} tools of ${Object.keys(tools).length} servers)`);
+  log(`Grants: tool catalog read (${count} tools of ${Object.keys(tools).length} servers${away.length ? `, no answer from ${away.join(", ")}: last known list kept` : ""})`);
   if (render()) log("Grants: gateway rules updated");
 }
 
@@ -264,7 +273,7 @@ function page() {
   const caPub = ensureCa();
   const now = new Date();
   const state = (u, base = "nur lesen") => (live(u, now) ? `<b class="on">schreiben bis ${fmt(u)}</b>` : base);
-  let rows = `<tr><td><b>Add-ons (Home Assistant)</b><br><small>Optionen setzen, stoppen, neu starten, deinstallieren, aktualisieren</small></td><td>${state(s.grants.addons, "gesperrt")}</td><td>${grantCell("addons", "addons", s.grants.addons)}</td></tr>`;
+  let rows = `<tr><td><b>Add-ons (Home Assistant)</b><br><small>Optionen lesen und setzen, installieren, starten, stoppen, neu starten, deinstallieren, aktualisieren, Repository hinzufügen</small></td><td>${state(s.grants.addons, "gesperrt")}</td><td>${grantCell("addons", "addons", s.grants.addons)}</td></tr>`;
   for (const n of names) {
     const free = s.modes[n] === "frei";
     const toggle = `<form method="post" action="mode"><input type="hidden" name="name" value="${esc(n)}"><button name="mode" value="${free ? "lesen" : "frei"}">${free ? "auf lesen stellen" : "immer frei"}</button></form>`;
@@ -275,7 +284,6 @@ function page() {
   }
   let tools = "";
   for (const n of names) {
-    if (s.modes[n] === "frei") continue;
     const list = cat.tools[n] || [];
     const ov = s.classes[n] || {};
     const counts = { lesen: 0, schreiben: 0, gesperrt: 0 };
@@ -309,13 +317,13 @@ form{display:inline}button{margin:2px;padding:4px 10px;border-radius:6px;border:
 .on{color:#d32f2f}.warn{color:#d32f2f}details{background:#fff;padding:6px 10px;margin:6px 0;border-radius:6px}pre{white-space:pre-wrap;word-break:break-all;background:#eee;padding:8px}
 small{opacity:.75}h2{margin-top:28px}</style></head><body>
 <h1>MCP Freigaben</h1>
-<p>Claude darf standardmäßig nur lesen. Hier gibst du Schreiben, die Add-on-Werkzeuge oder Root-SSH für eine feste Zeit frei. Danach gilt automatisch wieder nur lesen. Claude kann diese Seite nicht öffnen.</p>
+<p>Claude darf bei deinen Servern standardmäßig nur lesen. <b>Home Assistant selbst (Geräte, Automationen, Dateien, Neustart) kann Claude immer ändern</b>, gesperrt sind dort nur die Add-on-Werkzeuge. Hier gibst du Schreiben, die Add-on-Werkzeuge oder Root-SSH für eine feste Zeit frei. Danach gilt automatisch wieder nur lesen. Claude kann diese Seite nicht öffnen.</p>
 <table>${rows}</table>
 <h2>Tools: lesen oder schreiben</h2>
-<p><small>„lesen“ geht immer, „schreiben“ nur während einer Freigabe, „gesperrt“ nie. Stand der Liste: ${cat.at ? fmt(cat.at) : "noch nicht gelesen"}.</small>
+<p><small>„lesen“ geht immer, „schreiben“ nur während einer Freigabe oder bei „immer frei“, „gesperrt“ nie. Stand der Liste: ${cat.at ? fmt(cat.at) : "noch nicht gelesen"}.</small>
 <form method="post" action="catalog"><button>Liste neu lesen</button></form></p>${tools || "<p>Keine weiteren Server eingetragen.</p>"}
 <h2>Root-SSH auf Proxmox</h2>
-<p><small>Während einer Freigabe bekommt Claude ein Zertifikat für root auf diesem Host, das genau bis zum Ende gilt. Befehle in Containern laufen dann über <code>pct exec</code>. Ohne Freigabe gibt es kein gültiges Zertifikat.</small></p>
+<p><small>Während einer Freigabe bekommt Claude ein Zertifikat für root auf diesem Host, das genau bis zum Ende gilt. Befehle in Containern laufen dann über <code>pct exec</code>. Ohne Freigabe gibt es kein gültiges Zertifikat. Ein Befehl, der bei „Beenden“ schon läuft, endet erst mit seinem Zeitlimit (höchstens 10 min).</small></p>
 ${hosts}
 <form method="post" action="host-add"><input name="name" placeholder="Name, z. B. pve" pattern="[a-z0-9][a-z0-9-]*" required size="12"> <input name="address" placeholder="IP-Adresse" required size="16"> <input name="port" value="22" size="4"> <button>Host hinzufügen</button></form>
 <h2>Protokoll</h2><pre>${esc(auditLines) || "noch leer"}</pre>

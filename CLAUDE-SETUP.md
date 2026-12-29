@@ -113,7 +113,7 @@ Weitere Server später: `CLAUDE-ADD-SERVER.md`.
 
 ## Freigaben
 
-Ab Version 1.3.0 darf Claude über das Gateway standardmäßig nur lesen. Home Assistant selbst bleibt frei, außer den Werkzeugen, die Add-ons umstellen, stoppen, neu starten, deinstallieren oder aktualisieren. Freigegeben wird auf der Seite **MCP Freigaben** in der Seitenleiste von Home Assistant, für 30 min, 2 h oder 8 h, danach gilt wieder nur lesen. Du kannst die Seite nicht öffnen und nichts selbst freigeben.
+Ab Version 1.3.0 darf Claude über das Gateway standardmäßig nur lesen. Home Assistant selbst bleibt frei, außer den Werkzeugen, die Add-ons installieren, starten, stoppen, neu starten, deinstallieren oder aktualisieren, ein Repository hinzufügen oder die Optionen von Add-ons lesen und setzen. Freigegeben wird auf der Seite **MCP Freigaben** in der Seitenleiste von Home Assistant, für 30 min, 2 h oder 8 h, danach gilt wieder nur lesen. Du kannst die Seite nicht öffnen und nichts selbst freigeben.
 
 - Antwortet ein Werkzeug mit `unknown resource`, fehlt die Freigabe. Sag dem Nutzer genau, welche Zeile er auf der Seite freigeben soll (Server, „Add-ons (Home Assistant)“ oder „Root-SSH <Host>“), und wie lange du sie brauchst. Danach rufst du das Werkzeug noch einmal auf, ein neuer Chat ist nicht nötig.
 - Bitte um die kürzeste Dauer, die reicht. Ist eine Freigabe abgelaufen, fragst du neu.

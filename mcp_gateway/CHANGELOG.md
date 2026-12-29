@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.1]
+
+- Werkzeuge ohne `readOnlyHint` gelten als schreibend, wenn der Server sie als zerstörend markiert oder ein Schreibverb im Namen steht (`delete_history`, `update_config`, `find_and_replace`). Bisher zählte nur, ob der Name nach Lesen aussieht. Einzelne Lesewerkzeuge wie `get_update_status` stellt man bei Bedarf auf der Seite auf „lesen“.
+- „Gesperrt“ gilt auch bei Servern, die auf „immer frei“ stehen; ihre Werkzeugliste bleibt auf der Seite sichtbar.
+- Die Freigabe „Add-ons (Home Assistant)“ umfasst jetzt auch das Lesen der Add-on-Optionen (`ha_get_addon_options`, `ha_addon_info`, darin stehen Passwörter und Tokens) sowie `ha_install_addon`, `ha_start_addon` und `ha_add_repository`. Bisher ging das immer.
+- Ein Server, der beim Einlesen der Werkzeugliste kurz weg war (z. B. Obsidian auf einem ausgeschalteten PC), darf danach weiter lesen. Bisher antworteten seine Lesewerkzeuge bis zu eine Stunde mit `unknown resource`.
+- `ssh_exec`: Ein Befehl endet nach seinem Zeitlimit jetzt auch auf dem Host (`timeout`), spätestens mit der Freigabe. Bisher lief er dort als root weiter, obwohl die Antwort „stopped“ sagte.
+- Seite, README und Doku sagen jetzt deutlich, dass Claude Home Assistant selbst (Geräte, Automationen, Dateien, Neustart) immer ändern darf; gesperrt sind dort nur die Add-on-Werkzeuge. Am Verhalten ändert sich nichts.
+
 ## [1.3.0] - 2026-12-16
 
 - Freigaben: Claude darf standardmäßig nur lesen. Neue Seite „MCP Freigaben“ in der Seitenleiste (Ingress, nur Admins): Schreiben je Server, die Add-on-Werkzeuge von Home Assistant (Optionen setzen, stoppen, neu starten, deinstallieren, aktualisieren) und Root-SSH je Host für 30 min, 2 h oder 8 h, danach automatisch wieder nur lesen. Die Endzeit steht in der Regel des Gateways. Server lassen sich auf „immer frei“ stellen, einzelne Tools von Hand auf lesen, schreiben oder gesperrt. Protokoll jeder Freigabe auf der Seite.

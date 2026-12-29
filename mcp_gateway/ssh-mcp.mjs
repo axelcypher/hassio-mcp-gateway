@@ -30,7 +30,8 @@ const TOOLS = [
     name: "exec",
     description: "Runs one shell command as root on a Proxmox host. Only while the user has granted root for that host. " +
       "Commands in a container: `pct exec <id> -- <command>`, in a VM with guest agent: `qm guest exec <id> -- <command>`. " +
-      "Not interactive (no editors, no pct enter). Output is cut at 60 kB.",
+      "Not interactive (no editors, no pct enter). Output is cut at 60 kB. " +
+      "The command is ended at its timeout; start longer work with systemd-run.",
     inputSchema: {
       type: "object",
       properties: {
@@ -44,12 +45,15 @@ const TOOLS = [
   },
 ];
 
+// `timeout` ends the command on the host as well: without a terminal it would go on when only the connection ends.
+// $SHELL is root's login shell (set by sshd), the one that runs the command without `timeout`: bash syntax keeps working
 function run(host, command, timeout) {
+  const limited = `timeout -k 5 ${timeout} "\${SHELL:-sh}" -c '${command.replaceAll("'", "'\\''")}'`;
   const dir = `${SSH}/grants/${host.name}`;
   const args = ["-i", `${dir}/key`, "-o", `CertificateFile=${dir}/key-cert.pub`, "-o", "IdentitiesOnly=yes",
     "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", `UserKnownHostsFile=${SSH}/known_hosts`,
     "-o", "GlobalKnownHostsFile=/dev/null", "-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${host.name}`,
-    "-o", "LogLevel=ERROR", "-p", String(host.port || 22), `root@${host.address}`, "--", command];
+    "-o", "LogLevel=ERROR", "-p", String(host.port || 22), `root@${host.address}`, "--", limited];
   return new Promise((resolve) => {
     const p = spawn("ssh", args, { stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
@@ -60,12 +64,15 @@ function run(host, command, timeout) {
     };
     p.stdout.on("data", add);
     p.stderr.on("data", add);
-    const timer = setTimeout(() => {
+    const begin = Date.now();
+    let lost = false;
+    const timer = setTimeout(() => { // the host does not answer any more
+      lost = true;
       p.kill("SIGKILL");
-      out += `\n[stopped after ${timeout} s]`;
-    }, timeout * 1000);
+    }, (timeout + 10) * 1000);
     p.on("close", (code) => {
       clearTimeout(timer);
+      if (lost || ([124, 137].includes(code) && Date.now() - begin >= timeout * 1000)) out += `\n[stopped after ${timeout} s]`;
       resolve({ code, text: out.slice(0, MAX_OUTPUT) + (cut ? "\n[output cut]" : "") });
     });
   });
@@ -82,7 +89,8 @@ async function call(name, args = {}) {
     if (!host) return { error: `Unknown host ${args.host}. Known: ${s.hosts.map((h) => h.name).join(", ") || "none"}` };
     if (!live(s.ssh[host.name]) || !fs.existsSync(`${SSH}/grants/${host.name}/key-cert.pub`)) return { error: NO_GRANT(host.name) };
     if (typeof args.command !== "string" || !args.command.trim()) return { error: "command is empty" };
-    const timeout = Math.min(Math.max(Number(args.timeout) || 60, 1), 600);
+    const left = Math.ceil((new Date(s.ssh[host.name]) - Date.now()) / 1000);
+    const timeout = Math.min(Math.max(Math.ceil(Number(args.timeout)) || 60, 1), 600, left);
     const r = await run(host, args.command, timeout);
     if (r.code === 255 && /Permission denied|certificate/i.test(r.text)) {
       return { error: `SSH refused (exit 255): ${r.text.trim()}\nIs the setup command from the page "MCP Freigaben" applied on ${host.name}?` };

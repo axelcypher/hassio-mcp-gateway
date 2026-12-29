@@ -414,7 +414,7 @@ describe("the tool catalog", () => {
   });
 
   // DOCS.md: a server that is offline is skipped, the other tools keep working
-  bug("HG-3", "a server that is away for a moment may still read afterwards", async (t) => {
+  test("a server that is away for a moment may still read afterwards", async (t) => {
     const gw = await gateway(t);
     const page = await startPage(t, { servers, catalog: gw.url });
     await until(() => page.allowed("notes:list_notes"), "the catalog");

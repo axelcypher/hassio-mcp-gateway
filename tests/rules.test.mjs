@@ -7,7 +7,8 @@ import { allowed, bug } from "./helpers.mjs";
 const NOW = new Date("2026-03-29T00:45:00Z");
 const END = "2026-03-29T01:15:00Z"; // in between, Europe changes to summer time
 const EARLIER = "2026-03-29T00:44:59Z";
-const ADDON_TOOLS = ["ha_set_addon_options", "ha_stop_addon", "ha_restart_addon", "ha_uninstall_addon", "ha_update_addon"];
+const ADDON_TOOLS = ["ha_set_addon_options", "ha_stop_addon", "ha_restart_addon", "ha_uninstall_addon", "ha_update_addon",
+  "ha_install_addon", "ha_start_addon", "ha_add_repository", "ha_get_addon_options", "ha_addon_info"];
 const TOOLS = {
   notes: [{ name: "list_notes" }, { name: "write_note" }, { name: "delete_note" }, { name: "frobnicate" }],
   music: [{ name: "get_song" }, { name: "play" }],
@@ -109,6 +110,12 @@ describe("settings made by hand", () => {
     assert.ok(!gateway({ ...state, grants: { notes: END } }, { tools: {} })("notes:wipe"));
   });
 
+  test("a blocked tool stays blocked on a server that is always open", () => {
+    const may = gateway({ classes, modes: { notes: "frei" } });
+    assert.ok(!may("notes:delete_note") && !may("notes:list_notes"));
+    assert.ok(may("notes:write_note") && may("notes:frobnicate"));
+  });
+
   test("„immer frei“ opens one server for good", () => {
     const may = gateway({ modes: { notes: "frei" } });
     assert.ok(may("notes:delete_note") && may("notes:delete_note", "2036-01-01T00:00:00Z"));
@@ -128,6 +135,14 @@ describe("the guess whether a tool reads", () => {
     for (const name of ["get_note", "list", "search_files", "read_file", "describe_table", "whoami", "note_list", "server_status", "vm_info", "disk_usage"]) {
       assert.equal(guess(name), "lesen", name);
     }
+  });
+
+  test("a word that writes or the server's destructiveHint wins over a name that looks like reading", () => {
+    for (const name of ["delete_history", "update_config", "restore_config", "clear_logs", "set_static_ip", "docs_delete", "find_and_replace", "test_fire_webhook"]) {
+      assert.equal(guess(name), "schreiben", name);
+    }
+    assert.equal(guess("get_and_forget", { destructive: true }), "schreiben");
+    assert.equal(guess("get_settings", { destructive: false }), "lesen");
   });
 
   test("everything else counts as writing", () => {

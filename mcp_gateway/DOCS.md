@@ -47,14 +47,17 @@ off, the log says so.
 
 ## Grants (page "MCP Freigaben")
 
-By default Claude may only read. The add-on adds the page **MCP Freigaben** to
+By default Claude may only read from your `servers`. Home Assistant itself
+(devices, automations, files, restart) is always open for changes, only its
+add-on tools are locked. The add-on adds the page **MCP Freigaben** to
 the Home Assistant sidebar (admins only). There you open, for 30 min, 2 h or
 8 h:
 
-- **writing** for one of your `servers` (Home Assistant itself stays open),
-- **Add-ons (Home Assistant)**: the agent tools that set options of, stop,
-  restart, uninstall or update an add-on, so Claude cannot rewrite or stop this
-  gateway on its own,
+- **writing** for one of your `servers`,
+- **Add-ons (Home Assistant)**: the agent tools that read or set options of,
+  install, start, stop, restart, uninstall or update an add-on or add a
+  repository, so Claude cannot rewrite or stop this gateway on its own and does
+  not see the passwords in the options of other add-ons,
 - **Root-SSH** on a Proxmox host (see below).
 
 When the time is up, it is back to reading by itself. The end time is part of
@@ -64,9 +67,10 @@ grant works without a new chat. Claude cannot open the page: only the
 Supervisor's Ingress proxy reaches it.
 
 Which tool only reads is guessed from the server's `readOnlyHint` and from the
-name (`get_`, `list_` …); anything unknown counts as writing. Under **Tools**
+name (`get_`, `list_` …); a word like `delete` or `update` in the name, a
+`destructiveHint` and anything unknown count as writing. Under **Tools**
 you set each tool by hand to reading, writing or blocked. A server you trust
-completely can be set to **immer frei** (always open). Grants and these
+completely can be set to **immer frei** (always open, except for blocked tools). Grants and these
 settings live in the add-on's storage, not in its options. The page also keeps
 a log of every grant.
 
@@ -76,7 +80,10 @@ The add-on is its own SSH certificate authority. For each grant it creates a
 new key and a certificate that is valid exactly until the grant ends, for root
 on that one host. When the grant ends, both are deleted. Claude gets the tools
 `ssh_hosts` and `ssh_exec` (single commands, commands in containers through
-`pct exec <id> -- …`, no interactive sessions, output cut at 60 kB).
+`pct exec <id> -- …`, no interactive sessions, output cut at 60 kB). A command
+is ended on the host after its timeout (60 s by default, at most 10 min) and at
+the latest when the grant runs out. One that is running when you press
+**Beenden** goes on until its timeout.
 
 1. Under **Root-SSH auf Proxmox**, add the host (name, IP, port).
 2. Open the host's entry and copy the command shown there. Paste it once in
@@ -91,7 +98,8 @@ a backup the add-on creates a new one: paste the command from the page again.
 Limits: while root is granted, Claude can change anything on the host, also
 things that outlast the grant (such as an own key in `authorized_keys`).
 Whoever can change Home Assistant's configuration can run code in Home
-Assistant and so get around the page; the grants protect against mistakes and
+Assistant and so get around the page, and `ha_call_service` stays
+open and can stop an add-on too. The grants protect against mistakes and
 tools, not against someone who wants to get around them.
 
 ## Options
@@ -131,7 +139,8 @@ servers:
 A server that runs as an add-on is reached by its hostname (shown on its Info
 page) and the port inside its container, or by the Home Assistant IP and the
 port it maps on the host. A server that is offline is skipped, the other tools
-keep working. Claude can add servers itself, see
+keep working. The page keeps its last known tools, so it can be read again as
+soon as it is back. Claude can add servers itself, see
 [CLAUDE-ADD-SERVER.md](https://github.com/axelcypher/hassio-mcp-gateway/blob/main/CLAUDE-ADD-SERVER.md).
 
 ## Security
